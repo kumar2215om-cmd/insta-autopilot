@@ -907,7 +907,9 @@ def demo_login():
 @app.get("/shipping")
 def legal():
     # BUSINESS_NAME / BUSINESS_ADDRESS / CONTACT_PHONE: shown on the contact page (Razorpay's website review asks for them)
-    business = {"name": env("BUSINESS_NAME"), "address": env("BUSINESS_ADDRESS"), "phone": env("CONTACT_PHONE")}
+    # LEGAL_NAME: the registered owner (Razorpay KYC name), shown only on the Terms page
+    business = {"name": env("BUSINESS_NAME"), "address": env("BUSINESS_ADDRESS"), "phone": env("CONTACT_PHONE"),
+                "legal": env("LEGAL_NAME")}
     return render_template("legal.html", page=request.path.strip("/"), business=business, updated="18 Nov 2026")
 
 

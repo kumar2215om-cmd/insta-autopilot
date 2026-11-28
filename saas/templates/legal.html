@@ -48,6 +48,7 @@
   {% elif page == "terms" %}
   <div class="label">Last updated 11 Nov 2026</div>
   <h1>Terms of use</h1>
+  {% if business.legal %}<p>{{ brand }} is a service operated by <b>{{ business.legal }}</b>{% if business.address %}, {{ business.address }}{% endif %}. In these terms, "we" means {{ brand }} and its operator.</p>{% endif %}
   <ol>
     <li>{{ brand }} works with Instagram Business and Creator accounts through Instagram's official API. You need the right to manage the account you connect.</li>
     <li>You're responsible for what your rules send. Don't send spam, misleading content or anything that breaks Instagram's Terms of Use and Community Guidelines.</li>

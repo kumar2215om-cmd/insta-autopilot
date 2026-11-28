@@ -15,8 +15,8 @@
   "published": "2026-11-12"
  },
  "/contact": {
-  "hash": "af221dfb98bc",
-  "modified": "2026-11-25",
+  "hash": "782e99b64393",
+  "modified": "2026-11-28",
   "published": "2026-11-18"
  },
  "/features": {
@@ -390,13 +390,13 @@
   "published": "2026-11-22"
  },
  "/privacy": {
-  "hash": "af221dfb98bc",
-  "modified": "2026-11-25",
+  "hash": "782e99b64393",
+  "modified": "2026-11-28",
   "published": "2026-11-18"
  },
  "/refund": {
-  "hash": "af221dfb98bc",
-  "modified": "2026-11-25",
+  "hash": "782e99b64393",
+  "modified": "2026-11-28",
   "published": "2026-11-18"
  },
  "/sell-on-instagram": {
@@ -405,13 +405,13 @@
   "published": "2026-11-12"
  },
  "/shipping": {
-  "hash": "af221dfb98bc",
-  "modified": "2026-11-25",
+  "hash": "782e99b64393",
+  "modified": "2026-11-28",
   "published": "2026-11-18"
  },
  "/terms": {
-  "hash": "af221dfb98bc",
-  "modified": "2026-11-25",
+  "hash": "782e99b64393",
+  "modified": "2026-11-28",
   "published": "2026-11-18"
  },
  "/vs/creatorflow": {
