@@ -27,6 +27,14 @@ def note(step, user=None, detail=""):
         pass
 
 
+def people(step):
+    """The logins that reached a step (a set of login ids)."""
+    try:
+        return set(store.redis("SMEMBERS", f"{KEY}:people:{step}") or [])
+    except Exception:
+        return set()
+
+
 def stats():
     """(times by step, unique logins by step, recent failures newest first)."""
     try:

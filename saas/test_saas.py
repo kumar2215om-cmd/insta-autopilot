@@ -311,6 +311,41 @@ class SaasTest(unittest.TestCase):
         self.assertEqual(saas.state_owner(state), uid)
         self.assertIsNone(store.load_account("1789"))
 
+    def test_connect_help_and_stuck_email(self):
+        """Tapped Connect but never finished: the Connect page shows the login fixes, and one "stuck" email goes out."""
+        import onboarding
+        self.signin(email="slow@example.com")
+        page = self.c.get("/connect").get_data(as_text=True)
+        self.assertIn("Keep your Instagram password handy", page)
+        self.assertNotIn("Stuck at Instagram", page)
+        self.c.get("/login")  # off to Instagram, never comes back
+        page = self.c.get("/connect").get_data(as_text=True)
+        self.assertIn("Stuck at Instagram's login?", page)
+        self.assertIn("Try again: Connect Instagram", page)
+        user = users.by_email("slow@example.com")
+        sent = []
+        with mock.patch.object(onboarding, "send", lambda u, k: sent.append((u["email"], k)) or True):
+            onboarding.run(now=time.time() + 3600)  # too soon: they may still finish
+            self.assertNotIn(("slow@example.com", "stuck"), sent)
+            user["onb"] = {"sent": ["welcome"], "at": 0}
+            users.save(user)
+            onboarding.run(now=time.time() + 4 * 3600)
+            self.assertIn(("slow@example.com", "stuck"), sent)
+        subject, html_body, text = onboarding.render(user, "stuck")
+        self.assertIn("Stuck at Instagram", subject)
+        self.assertIn("Accounts Centre", text)
+        # recorded once; the day sequence carries on as before
+        user = users.get(user["id"])
+        user["onb"] = {"sent": ["welcome", "stuck"], "at": 0}
+        users.save(user)
+        self.assertFalse(onboarding.stuck_due(users.get(user["id"]), set(), now=time.time() + 5 * 3600))
+        self.assertEqual(onboarding.due_step(users.get(user["id"]), now=time.time() + 1.5 * 86400), "day1")
+        self.assertEqual(onboarding.stats()[0]["stuck"], 1)
+        # people who tapped Connect before the time was saved still get it
+        old = users.create("old@example.com")
+        self.assertTrue(onboarding.stuck_due(old, {old["id"]}))
+        self.assertFalse(onboarding.stuck_due(old, set()))
+
     def test_invite_only(self):
         with mock.patch.object(saas, "SIGNUPS", "invite"), mock.patch.object(saas, "INVITE_CODES", {"BETA"}):
             self.assertEqual(self.c.post("/auth/email/start", json={"email": "a@b.co", "invite": "nope"}).status_code, 403)

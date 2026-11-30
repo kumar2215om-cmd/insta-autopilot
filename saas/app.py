@@ -1066,6 +1066,7 @@ def connect_page():
     ref = pending_ref(user) if not accs and not user.get("referred_by") else ""
     return render_template("connect.html", user=user, accounts=accs, limit=users.limit(user), locks=plans.LOCKS_ON,
                            invited_by=ref, show_invite=not accs and not user.get("referred_by"),
+                           tried=not accs and bool(user.get("connect_clicked")),
                            error=request.args.get("error", ""), why=request.args.get("why", ""), ready=bool(IG_APP_ID))
 
 
@@ -1081,6 +1082,9 @@ def login():
         return redirect(url_for("connect_page", error="Instagram connect isn't set up yet. Please try again later."))
     session["oauth_state"] = state = make_state(user)
     funnel.note("clicked", user)
+    if not users.accounts(user):  # for the Connect page's "stuck?" help and the one-time "stuck" email
+        user["connect_clicked"] = int(time.time())
+        users.save(user)
     # Asking for the password again is only needed to add a different account; for the first one, someone already
     # logged in to Instagram just taps Allow (a forgotten password was a common place to give up).
     params = {"force_reauth": "true"} if users.accounts(user) or request.args.get("switch") else {}
@@ -4395,7 +4399,7 @@ def owner():
     paid_month = sum(p["amount"] for p in payments if p.get("paid_at", 0) >= month_start)
     return render_template("owner.html", feedback=feedback, rows=rows, groups=groups, now=time.time(), plans=plans.PLANS, by_plan=by_plan, mrr=mrr, locks=plans.LOCKS_ON,
                            payments=payments, paid_month=paid_month, payouts=referrals.payout_requests(), billing_ready=billing.ready(), billing_test=billing.test_mode(),
-                           onb=onboarding.stats(), funnel=funnel.stats(), funnel_steps=funnel.STEPS, onb_steps=[(k, d, subj) for k, d, subj, *_ in onboarding.STEPS])
+                           onb=onboarding.stats(), funnel=funnel.stats(), funnel_steps=funnel.STEPS, onb_steps=[(k, d, subj) for k, d, subj, *_ in onboarding.STEPS] + [(onboarding.STUCK[0], "Tapped Connect, didn't finish", onboarding.STUCK[2])])
 
 
 # ---------- public link-in-bio page: replyinbox.in/<username> ----------

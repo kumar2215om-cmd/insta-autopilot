@@ -106,6 +106,23 @@ STEPS = [
 ]
 KEYS = [k for k, *_ in STEPS]
 
+# Sent once, outside the daily sequence, to people who tapped Connect but never finished (usually stopped at
+# Instagram's own login: forgotten password or the 2-step code). Counts as that day's email.
+STUCK = ("stuck", None, "Stuck at Instagram's login? 3 quick fixes",
+         "Forgot your Instagram password or didn't get the code? Here's how to finish in 2 minutes.",
+         "<p>Hi {name},</p><p>You tapped <b>Connect Instagram</b> on ReplyInbox but it didn't finish. That almost always "
+         "happens on Instagram's own login screen, so here's how to get past it:</p>"
+         "<ol><li><b>Forgot your Instagram password?</b> In the Instagram app: Profile → ☰ menu → <b>Accounts Centre</b> → "
+         "<b>Password and security</b> → <b>Change password</b>. The app keeps you logged in, so most people never need it, "
+         "until now.</li>"
+         "<li><b>Waiting for a code?</b> Instagram may send a login code by SMS, WhatsApp or email. Keep that screen open, "
+         "enter the code, then tap <b>Allow</b>.</li>"
+         "<li><b>Still stuck on your phone?</b> Try on a laptop: open replyinbox.in, sign in, and tap Connect there.</li></ol>"
+         "<p>Also check it's a <b>Creator or Business</b> account (free to switch in Instagram settings).</p>{button}"
+         "<p>If it still doesn't work, reply with a screenshot of where it stops and I'll sort it out with you.</p><p>Om</p>")
+ALL_KEYS = KEYS + [STUCK[0]]
+STUCK_AFTER = 3 * 3600  # give them time to finish on their own first
+
 
 def _token(uid):
     secret = (_env("SECRET_KEY") or "dev").encode()
@@ -132,7 +149,7 @@ def eligible(user):
 def due_step(user, now=None):
     """The step to send now, or None. Only the latest due step: someone 5 days in starts at day 4, not the welcome."""
     now = now or time.time()
-    sent = set((user.get("onb") or {}).get("sent", []))
+    sent = set((user.get("onb") or {}).get("sent", [])) & set(KEYS)
     if (user.get("onb") or {}).get("at", 0) > now - 20 * 3600:
         return None  # at most one email a day
     days = (now - user.get("created", now)) / 86400
@@ -147,8 +164,19 @@ def due_step(user, now=None):
     return last
 
 
+def stuck_due(user, clicked, now=None):
+    """True when the "stuck" email should go now: they tapped Connect (3+ hours ago), never finished, never got it.
+    clicked: the set of logins that ever tapped Connect (from before the click time was saved on the login)."""
+    now = now or time.time()
+    onb = user.get("onb") or {}
+    if STUCK[0] in onb.get("sent", []) or onb.get("at", 0) > now - 20 * 3600:
+        return False
+    at = user.get("connect_clicked")
+    return (bool(at) and at < now - STUCK_AFTER) or (not at and user["id"] in clicked)
+
+
 def render(user, key):
-    _, day, subject, preview, body = STEPS[KEYS.index(key)]
+    _, day, subject, preview, body = STUCK if key == STUCK[0] else STEPS[KEYS.index(key)]
     name = e((user.get("name") or user.get("email", "").split("@")[0] or "there").split()[0].title())
     html_body = body.format(name=name, button=_button(CONNECT, "/connect", key),
                             guide=e(_link("/guides/how-to-auto-dm-instagram-comments", key)),
@@ -193,7 +221,7 @@ def send(user, key):
         print(f"[dev] onboarding email {key} to {user['email']}: {subject}", file=sys.stderr)
     fresh = users.get(user["id"]) or user  # don't overwrite anything saved meanwhile
     onb = fresh.get("onb") or {}
-    fresh["onb"] = {"sent": [s for s in KEYS if s in set(onb.get("sent", [])) | {key}], "at": int(time.time())}
+    fresh["onb"] = {"sent": [s for s in ALL_KEYS if s in set(onb.get("sent", [])) | {key}], "at": int(time.time())}
     users.save(fresh)
     return True
 
@@ -206,14 +234,16 @@ def welcome(user):
 
 def run(now=None, limit=MAX_PER_RUN):
     """The daily job: send every due step. Returns how many were sent."""
+    import funnel
     sent = 0
+    clicked = funnel.people("clicked")
     for uid in users.all_ids():
         if sent >= limit:
             break
         user = users.get(uid)
         if not eligible(user):
             continue
-        key = due_step(user, now)
+        key = STUCK[0] if stuck_due(user, clicked, now) else due_step(user, now)
         if key and send(user, key):
             sent += 1
     return sent
@@ -221,7 +251,7 @@ def run(now=None, limit=MAX_PER_RUN):
 
 def stats():
     """For /owner: how many logins got each step, and how many unsubscribed."""
-    out = {k: 0 for k in KEYS}
+    out = {k: 0 for k in ALL_KEYS}
     off = 0
     for uid in users.all_ids():
         u = users.get(uid) or {}
