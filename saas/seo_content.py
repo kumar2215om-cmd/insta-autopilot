@@ -1380,3 +1380,15 @@ def _apply_batch_d():
 
 
 _apply_batch_d()
+
+
+def _apply_batch_e():
+    """Competitor research pages (seo_compete.py): alternatives, ManyChat cancel, India tools, ManyChat vs LinkDM, Chatfuel, Influish."""
+    import seo_compete
+    GUIDES.update(seo_compete.NEW_GUIDES)
+    COMPARE.update(seo_compete.NEW_COMPARE)
+    PILLARS["instagram-dm-automation-tools"]["clusters"][3:3] = (
+        [("guide", g) for g in seo_compete.NEW_GUIDES] + [("compare", v) for v in seo_compete.NEW_COMPARE])
+
+
+_apply_batch_e()

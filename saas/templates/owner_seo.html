@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ brand }} · SEO ranks</title>
+{% include "_style.html" %}
+<style>
+  main { padding:24px 16px 64px; }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; background:#fff; border-radius:16px; overflow:hidden; margin-top:8px; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); font-size:14px; }
+  td.n, th.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  th { background:#fffaf2; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--blue); }
+  .up { color:#16A34A; font-weight:700; }
+  .down { color:#E5484D; font-weight:700; }
+  .tag { font-size:11px; font-weight:700; border:1px solid var(--line); border-radius:99px; padding:1px 8px; color:var(--blue); background:#fffaf2; }
+  .stats { display:flex; gap:12px; flex-wrap:wrap; margin:12px 0 4px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 16px; min-width:120px; }
+  .stat b { display:block; font-size:24px; }
+  .btn { border:0; background:#2E3BFF; color:#fff; border-radius:10px; padding:8px 14px; font:700 14px inherit; cursor:pointer; }
+  .err { background:#fff1ef; border:1px solid #e5b4ad; color:#b42318; border-radius:12px; padding:10px 14px; }
+  h2 { margin-top:32px; }
+  ol.setup li { margin:6px 0; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p><a href="/owner">← Owner</a></p>
+  <h1>Where we rank on Google</h1>
+  {% if error %}<p class="err">Couldn't read Search Console: {{ error }}</p>{% endif %}
+
+  {% macro chg(c) %}{% if c is none %}<span class="muted">–</span>{% elif c > 0 %}<span class="up">▲ {{ c }}</span>{% elif c < 0 %}<span class="down">▼ {{ -c }}</span>{% else %}<span class="muted">=</span>{% endif %}{% endmacro %}
+
+  {% if not r.configured %}
+  <p>Rank tracking reads your own Google Search Console data (free, no rank-checker subscription). Set it up once:</p>
+  <ol class="setup">
+    <li>In <b>Google Cloud Console</b> create a project (or use one), open <b>APIs &amp; Services → Library</b> and enable <b>Google Search Console API</b>.</li>
+    <li><b>IAM &amp; Admin → Service accounts → Create</b>. No roles needed. Open it → <b>Keys → Add key → JSON</b>; a .json file downloads.</li>
+    <li>In <b>Search Console</b> → replyinbox.in → <b>Settings → Users and permissions → Add user</b>: paste the service account's email (ends in <code>iam.gserviceaccount.com</code>), permission <b>Restricted</b>.</li>
+    <li>In <b>Vercel → likhodm → Settings → Environment Variables</b> add <code>GSC_SERVICE_ACCOUNT</code> = the whole content of the .json file (Production), then redeploy.</li>
+    <li>Come back here and press <b>Refresh now</b>. After that it updates every morning by itself.</li>
+  </ol>
+  <p class="muted small">Don't paste the key in chat or commit it anywhere: only in Vercel.</p>
+  {% endif %}
+
+  {% if r.configured %}
+  <form method="post" action="/owner/seo/refresh"><button class="btn" type="submit">Refresh now</button>
+    <span class="muted small">Updates daily with the morning cron. Google's data is about 2 days behind.</span></form>
+  {% endif %}
+
+  {% if r.snap %}
+  <p class="muted">Last 7 days: {{ r.snap.start }} to {{ r.snap.end }} · {{ r.snap.site }}{% if r.prev %} · changes vs {{ r.prev.start }} to {{ r.prev.end }}{% else %} · week-on-week changes show after 7 days of snapshots{% endif %}</p>
+  <div class="stats">
+    <div class="stat"><span class="muted small">Clicks</span><b>{{ "{:,}".format(r.totals.clicks) }}</b></div>
+    <div class="stat"><span class="muted small">Impressions</span><b>{{ "{:,}".format(r.totals.impressions) }}</b></div>
+    <div class="stat"><span class="muted small">Keywords</span><b>{{ r.totals.queries }}</b></div>
+    <div class="stat"><span class="muted small">On page 1</span><b>{{ r.totals.top10 }}</b></div>
+    <div class="stat"><span class="muted small">Top 3</span><b>{{ r.totals.top3 }}</b></div>
+  </div>
+
+  <h2>Keywords we target</h2>
+  <p class="muted small">Each SEO page is written for these searches. Position = average Google position (1 = top). "Not yet" = no impressions in Google this week.</p>
+  <div class="scroll"><table>
+    <tr><th>Keyword</th><th>Page</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th><th class="n">Clicks</th></tr>
+    {% for t in r.tracked %}
+    <tr><td>{{ t.keyword }}{% if t.query and not t.exact %}<br><span class="muted small">as “{{ t.query }}”</span>{% endif %}</td>
+      <td><a href="{{ t.page }}" target="_blank" rel="noopener">{{ t.page }}</a></td>
+      <td class="n">{% if t.position %}<b>{{ t.position }}</b>{% else %}<span class="muted">Not yet</span>{% endif %}</td>
+      <td class="n">{{ chg(t.change) }}</td><td class="n">{{ t.impressions }}</td><td class="n">{{ t.clicks }}</td></tr>
+    {% endfor %}
+  </table></div>
+
+  {% if r.almost %}
+  <h2>Almost on page 1 <span class="tag">position 8–20</span></h2>
+  <p class="muted small">The quickest wins: improve these pages (more detail, a better title, links from other pages) to move them into the top 10.</p>
+  <div class="scroll"><table>
+    <tr><th>Search</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th><th class="n">Clicks</th></tr>
+    {% for q in r.almost %}<tr><td>{{ q.key }}</td><td class="n">{{ q.position }}</td><td class="n">{{ chg(q.change) }}</td><td class="n">{{ q.impressions }}</td><td class="n">{{ q.clicks }}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+
+  {% if r.movers %}
+  <h2>Biggest moves this week</h2>
+  <div class="scroll"><table>
+    <tr><th>Search</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th></tr>
+    {% for q in r.movers %}<tr><td>{{ q.key }}</td><td class="n">{{ q.position }}</td><td class="n">{{ chg(q.change) }}</td><td class="n">{{ q.impressions }}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+
+  <h2>All searches we show up for</h2>
+  <p class="muted small">Top 100 by impressions{% if r.prev %}; <span class="tag">new</span> = not in last week's data{% endif %}.</p>
+  <div class="scroll"><table>
+    <tr><th>Search</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th><th class="n">Clicks</th></tr>
+    {% for q in r.top %}<tr><td>{{ q.key }}{% if q.new %} <span class="tag">new</span>{% endif %}</td><td class="n">{{ q.position }}</td><td class="n">{{ chg(q.change) }}</td><td class="n">{{ q.impressions }}</td><td class="n">{{ q.clicks }}</td></tr>{% endfor %}
+  </table></div>
+
+  <h2>Pages</h2>
+  <div class="scroll"><table>
+    <tr><th>Page</th><th class="n">Clicks</th><th class="n">Impr.</th><th class="n">Position</th><th class="n">Change</th></tr>
+    {% for p in r.pages %}<tr><td><a href="{{ p.key }}" target="_blank" rel="noopener">{{ p.key|replace("https://replyinbox.in", "") or "/" }}</a></td><td class="n">{{ p.clicks }}</td><td class="n">{{ p.impressions }}</td><td class="n">{{ p.position }}</td><td class="n">{{ chg(p.change) }}</td></tr>{% endfor %}
+  </table></div>
+  {% elif r.configured %}
+  <p class="muted">No data yet: press Refresh now.</p>
+  {% endif %}
+</main>
+</body>
+</html>

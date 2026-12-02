@@ -313,6 +313,8 @@ KEYWORDS = {
     "instagram-par-followers-kaise-badhaye-dm-se": "BADHAO", "instagram-se-email-whatsapp-number-kaise-le": "LIST",
     "instagram-dm-automation-free-mein": "FREE", "instagram-story-reply-automatic": "STORYREPLY", "instagram-ai-se-dm-reply-hindi": "HINDI",
     "instagram-dm-se-paise-kaise-kamaye": "KAMAI", "kya-instagram-auto-dm-safe-hai": "SAFEHAI",
+    "linkdm-alternatives": "LINKDMALT", "zorcha-alternatives": "ZORCHAALT", "chatfuel-alternatives": "CHATFUELALT",
+    "how-to-cancel-manychat-subscription": "CANCEL", "best-instagram-dm-automation-tools-india": "INDIA", "manychat-vs-linkdm": "MCVSLINKDM",
 }
 STOP = set("how to the a an for and on your with of is in why what instagram dm dms automation set up get from vs messages "
            "people who best".split())

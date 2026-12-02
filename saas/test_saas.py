@@ -1830,6 +1830,8 @@ class SaasTest(unittest.TestCase):
         import seo_hinglish
         pages = list(seo_deep.DEEP) + [("guide", g) for g in seo_new.NEW_GUIDES] + [("compare", v) for v in seo_new.NEW_COMPARE] \
             + [("pillar", "instagram-automation-by-industry")]
+        import seo_compete
+        pages += [("guide", g) for g in seo_compete.NEW_GUIDES] + [("compare", v) for v in seo_compete.NEW_COMPARE]
         hinglish = [("guide", g) for g in seo_hinglish.HINGLISH_GUIDES]
         for (kind, slug) in pages + hinglish:
             path = paths[kind] + slug
@@ -1842,6 +1844,60 @@ class SaasTest(unittest.TestCase):
             for src, alt in re.findall(r'<img src="([^"]+)" alt="([^"]*)"', main):
                 self.assertTrue(alt, path)  # every screenshot describes itself
                 self.assertEqual(c.get(src).status_code, 200, src)
+
+    def test_seo_rank_tracker(self):
+        import datetime as dt
+        import seo_rank
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        h = {"Authorization": "Basic " + base64.b64encode(b"x:boss").decode()}
+        self.assertEqual(self.c.get("/owner/seo").status_code, 401)
+        self.assertIn("Google Search Console API", self.c.get("/owner/seo", headers=h).get_data(as_text=True))  # setup steps
+        pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+        key = json.dumps({"client_email": "r@p.iam.gserviceaccount.com", "private_key": pem})
+        week = {"pos": 14.0}
+        calls = []
+
+        class R:
+            def __init__(self, body): self.body = body
+            def raise_for_status(self): pass
+            def json(self): return self.body
+
+        def post(url, **kw):
+            calls.append(url)
+            if "oauth2" in url:
+                self.assertEqual(kw["data"]["assertion"].count("."), 2)
+                return R({"access_token": "tok", "expires_in": 3600})
+            dim = kw["json"]["dimensions"][0]
+            if dim == "query":
+                return R({"rows": [{"keys": ["linkdm alternatives"], "clicks": 3, "impressions": 120, "position": week["pos"]},
+                                   {"keys": ["replyinbox"], "clicks": 40, "impressions": 90, "position": 1.0}]})
+            return R({"rows": [{"keys": ["https://replyinbox.in/guides/linkdm-alternatives"], "clicks": 3, "impressions": 120, "position": week["pos"]}]})
+
+        get = lambda url, **kw: R({"siteEntry": [{"siteUrl": "https://other.com/"}, {"siteUrl": "sc-domain:replyinbox.in"}]})
+        with mock.patch.dict(os.environ, {"GSC_SERVICE_ACCOUNT": base64.b64encode(key.encode()).decode()}), \
+                mock.patch.object(seo_rank.requests, "post", post), mock.patch.object(seo_rank.requests, "get", get), \
+                mock.patch.dict(seo_rank._token, {"value": "", "until": 0}):
+            self.assertTrue(seo_rank.configured())
+            snap = seo_rank.snapshot(dt.date(2026, 12, 1))
+            self.assertEqual((snap["site"], snap["end"], snap["start"]), ("sc-domain:replyinbox.in", "2026-11-29", "2026-11-23"))
+            self.assertIn("sc-domain%3Areplyinbox.in", calls[1])
+            week["pos"] = 9.0
+            self.assertEqual(self.c.post("/owner/seo/refresh").status_code, 401)
+            with mock.patch.object(seo_rank.dt, "date", type("D", (dt.date,), {"today": classmethod(lambda c: dt.date(2026, 12, 8))})):
+                self.assertEqual(self.c.post("/owner/seo/refresh", headers=h).status_code, 302)
+            self.assertEqual(sum("oauth2" in c for c in calls), 1)  # the token is reused
+            r = seo_rank.report()
+            t = {x["keyword"]: x for x in r["tracked"]}
+            self.assertEqual((t["linkdm alternatives"]["position"], t["linkdm alternatives"]["change"]), (9.0, 5.0))
+            self.assertEqual(t["linkdm alternative"]["query"], "linkdm alternatives")  # close match
+            self.assertIsNone(t["zorcha alternatives"]["position"])
+            self.assertEqual([q["key"] for q in r["almost"]], ["linkdm alternatives"])
+            page = self.c.get("/owner/seo", headers=h).get_data(as_text=True)
+            self.assertIn("▲ 5.0", page)
+            self.assertIn("Not yet", page)
+            self.assertIn("/guides/linkdm-alternatives", page)
 
     def test_freebie_guides_written_in_the_editor(self):
         self.login()
