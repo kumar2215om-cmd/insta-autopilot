@@ -157,6 +157,11 @@ def blocks_html(md, prompts=False):
                 i += 1
             out.append(table_html(rows))
             continue
+        h = re.match(r"^#{2,4}\s+(.+)$", s)
+        if h:  # a sub-heading inside a block (product and course descriptions)
+            out.append(f"<h3>{inline(h.group(1).strip())}</h3>")
+            i += 1
+            continue
         m = IMAGE.match(s)
         if m:
             out.append(f'<figure class="img"><img src="{e(m.group(2))}" alt="{e(m.group(1))}" loading="lazy">'
@@ -165,7 +170,8 @@ def blocks_html(md, prompts=False):
             continue
         para = []
         while i < len(lines) and lines[i].strip() and not lines[i].strip().startswith(("```", "- ", "* ", ">", "|")) \
-                and not NUMBERED.match(lines[i].strip()) and not IMAGE.match(lines[i].strip()):
+                and not NUMBERED.match(lines[i].strip()) and not IMAGE.match(lines[i].strip()) \
+                and not re.match(r"^#{2,4}\s", lines[i].strip()):
             para.append(lines[i].strip())
             i += 1
         out.append(copy_box("\n".join(para), "Prompt · copy karo") if prompts else f"<p>{inline(' '.join(para))}</p>")

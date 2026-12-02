@@ -210,6 +210,52 @@ def when_text(ts, minutes=0):
     return s + (f" ({minutes} min)" if minutes else "") + " IST"
 
 
+def _s(v, n):
+    return str(v or "").strip()[:n]
+
+
+def _coupon_code(v):
+    return re.sub(r"[^A-Z0-9]", "", str(v or "").upper())[:20]
+
+
+def _page_extras(d, cur, price):
+    """The sales-page and checkout settings every product type has (discount, FAQs, about, coupons, tracking...)."""
+    cur = cur or {}
+    mrp = _int(d.get("mrp"), 0, 1000000, 0)
+    old = {x["code"]: x for x in cur.get("coupons") or []}
+    coupons = []
+    for cp in (d.get("coupons") or [])[:30]:
+        code = _coupon_code((cp or {}).get("code"))
+        if code and code not in {c["code"] for c in coupons}:
+            coupons.append({"code": code, "kind": "flat" if cp.get("kind") == "flat" else "pct", "value": _int(cp.get("value"), 1, 100000, 10),
+                            "max": _int(cp.get("max"), 0, 100000, 0), "used": (old.get(code) or {}).get("used", 0), "on": cp.get("on", True) is not False})
+    return {"mrp": mrp if mrp > price else 0, "link": _https(d.get("link")), "button": _s(d.get("button"), 25),
+            "benefits": [_s(b, 160) for b in (d.get("benefits") or [])[:12] if _s(b, 160)],
+            "faqs": [{"q": _s(f.get("q"), 200), "a": _s(f.get("a"), 1500)} for f in (d.get("faqs") or [])[:12]
+                     if isinstance(f, dict) and _s(f.get("q"), 200)],
+            "about": _s(d.get("about"), 1500), "show_about": d.get("show_about", True) is not False,
+            "ask_phone": bool(d.get("ask_phone")), "stock": _int(d.get("stock"), 0, 100000, 0),
+            "pixel": re.sub(r"\D", "", str(d.get("pixel", "")))[:20], "theme": "dark" if d.get("theme") == "dark" else "light",
+            "terms": d.get("terms", True) is not False, "coupons": coupons}
+
+
+def price_for(prod, code=""):
+    """(₹ to pay, coupon code used or None) for a product and an optional coupon code."""
+    code = _coupon_code(code)
+    if not code:
+        return prod["price"], None
+    cp = next((x for x in prod.get("coupons") or [] if x["code"] == code and x.get("on", True)), None)
+    if not cp or (cp.get("max") and cp.get("used", 0) >= cp["max"]):
+        raise ShopError("That coupon isn't valid.")
+    off = round(prod["price"] * cp["value"] / 100) if cp["kind"] == "pct" else cp["value"]
+    return max(1, prod["price"] - off), cp["code"]
+
+
+def stock_left(p):
+    """Copies left when the creator limits sales (files and locked content), else None."""
+    return None if not p.get("stock") else max(0, p["stock"] - int(p.get("sales") or 0))
+
+
 def save_product(acc, data):
     items = products(acc["id"])
     pid = str(data.get("id") or "")
@@ -231,8 +277,9 @@ def save_product(acc, data):
          "file_name": str(data.get("file_name") or (cur or {}).get("file_name") or "")[:100]}
     if data.get("remove_file"):
         p["file_id"] = p["file_name"] = ""
-    if kind == "file" and not p["file_id"]:
-        raise ShopError("Upload the file buyers get.")
+    p.update(_page_extras(data, cur, price))
+    if kind == "file" and not p["file_id"] and not p["link"]:
+        raise ShopError("Upload the file buyers get, or add a link to it.")
     if kind == "locked":
         p["content"] = str(data.get("content", "")).strip()[:5000]
         if not p["content"] and not p["file_id"]:
@@ -315,6 +362,11 @@ def create_order(acc, prod, buyer):
     if not EMAIL_RE.match(email):
         raise ShopError("Enter your email: your access link is sent there.")
     name = str(buyer.get("name", "")).strip()[:80]
+    phone = re.sub(r"\D", "", str(buyer.get("phone", "")))[-10:]
+    if prod.get("ask_phone") and len(phone) != 10:
+        raise ShopError("Enter your 10-digit mobile number.")
+    if stock_left(prod) == 0:
+        raise ShopError("Sold out.")
     kind, slot = prod.get("type", "file"), None
     if kind == "event":
         if prod["start"] + prod.get("minutes", 60) * 60 < time.time():
@@ -330,16 +382,17 @@ def create_order(acc, prod, buyer):
             slot = 0
         if slot not in slots(acc["id"], prod):
             raise ShopError("That time was just taken. Pick another slot.")
-    s = split(acc, prod["price"])
+    amount, coupon = price_for(prod, buyer.get("coupon"))
+    s = split(acc, amount)
     receipt = "rs_" + secrets.token_hex(6)
     order = _rzp("POST", "/v1/orders", {
-        "amount": prod["price"] * 100, "currency": "INR", "receipt": receipt,
+        "amount": amount * 100, "currency": "INR", "receipt": receipt,
         "notes": {"kind": "shop", "account": acc["id"], "product": prod["id"]},
         "transfers": [{"account": payout(owner)["account_id"], "amount": int(round(s["creator"] * 100)), "currency": "INR",
                        "notes": {"product": prod["title"][:60], "buyer": email[:60]},
                        "linked_account_notes": ["product"], "on_hold": 0}]})
-    rec = {"id": order["id"], "acc": acc["id"], "product": prod["id"], "title": prod["title"], "price": prod["price"],
-           "creator_gets": s["creator"], "fee": s["fee"], "email": email, "name": name, "type": kind,
+    rec = {"id": order["id"], "acc": acc["id"], "product": prod["id"], "title": prod["title"], "price": amount,
+           "creator_gets": s["creator"], "fee": s["fee"], "email": email, "name": name, "phone": phone, "coupon": coupon, "type": kind,
            "status": "created", "created": int(time.time())}
     if kind == "event":
         rec.update(when=prod["start"], minutes=prod.get("minutes", 60))
@@ -348,8 +401,8 @@ def create_order(acc, prod, buyer):
         store.redis("SET", f"s:slothold:{prod['id']}:{slot}", order["id"], "EX", 900)  # held 15 min while they pay
     store.set_json(f"s:shoporder:{order['id']}", rec)
     track_cart(acc["id"], order["id"])
-    return {"key": _env("RAZORPAY_KEY_ID"), "order_id": order["id"], "amount": prod["price"] * 100, "currency": "INR",
-            "name": prod["title"], "email": email}
+    return {"key": _env("RAZORPAY_KEY_ID"), "order_id": order["id"], "amount": amount * 100, "currency": "INR",
+            "name": prod["title"], "email": email, "phone": phone}
 
 
 def transfer_payment(o, payment_id):
@@ -474,7 +527,7 @@ def fulfil(order_id, payment_id, paid_amount=None):
     if o.get("when"):  # events and bookings: the page stays open until a week after it happened
         until = max(until, o["when"] + 7 * 86400)
     store.set_json(f"s:dl:{token}", {"order": order_id, "acc": o["acc"], "product": o["product"], "n": 0, "title": o["title"],
-                                     "type": o.get("type", "file"), "file_id": prod.get("file_id", ""), "content": prod.get("content", ""),
+                                     "type": o.get("type", "file"), "file_id": prod.get("file_id", ""), "link": prod.get("link", ""), "content": prod.get("content", ""),
                                      "when": o.get("when"), "minutes": o.get("minutes"), "join_url": prod.get("join_url", ""),
                                      "name": o.get("name", ""), "until": int(until)})
     if o.get("type") == "booking" and o.get("when"):
@@ -490,10 +543,14 @@ def fulfil(order_id, payment_id, paid_amount=None):
         if p["id"] == o["product"]:
             p["sales"] = int(p.get("sales") or 0) + 1
             p["revenue"] = int(p.get("revenue") or 0) + o["price"]
+            for cp in p.get("coupons") or []:
+                if o.get("coupon") and cp["code"] == o["coupon"]:
+                    cp["used"] = int(cp.get("used") or 0) + 1
     store.set_json(_key(o["acc"]), items)
     sales = store.account_key(o["acc"], "shopsales")
     store.redis("LPUSH", sales, json.dumps({**{k: o[k] for k in ("id", "title", "price", "creator_gets", "email", "paid_at")},
-                                            "name": o.get("name", ""), "type": o.get("type", "file"), "when": o.get("when")}))
+                                            "name": o.get("name", ""), "type": o.get("type", "file"), "when": o.get("when"),
+                                            "phone": o.get("phone", ""), "coupon": o.get("coupon")}))
     store.redis("LTRIM", sales, 0, 499)
     store.count(o["acc"], "sales")
     store.count(o["acc"], "revenue", o["price"])
