@@ -34,7 +34,7 @@ FEATURES = {
     "brand_agent": "pro",         # Brand Collab agent
     "video_upload": "pro",        # course video files
     "remove_branding": "pro",     # no "Made with ReplyInbox" on the link page
-    "mcp": "pro",                 # Connect Claude
+    "mcp": "pro",                 # Connect AI: ChatGPT, Claude and other MCP apps
     "mcp_multi": "agency",        # one Claude link for every account of the login
 }
 FEATURE_NAMES = {"follow_gate": "Follow to unlock", "capture": "Email and WhatsApp capture", "story_replies": "Story reply automations",
@@ -42,7 +42,7 @@ FEATURE_NAMES = {"follow_gate": "Follow to unlock", "capture": "Email and WhatsA
                  "sell_extras": "US$ pricing, bump offers, GST and Google Analytics", "lead_agent": "Lead Qualifier agent",
                  "course_emails": "Automatic course emails", "team": "Team members", "brand_agent": "Brand Collab agent",
                  "video_upload": "Course video upload", "remove_branding": "Removing \"Made with ReplyInbox\"",
-                 "mcp": "Connect Claude", "mcp_multi": "One Claude link for all accounts"}
+                 "mcp": "Connect AI (ChatGPT, Claude)", "mcp_multi": "One AI link for all accounts"}
 # Razorpay's standard fee, used when the real fee of a payment isn't known yet (check the current rate when signing up)
 GATEWAY_PCT = float(os.environ.get("GATEWAY_FEE_PCT", "2.0"))
 

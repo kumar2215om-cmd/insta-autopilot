@@ -1418,8 +1418,27 @@ class SaasTest(unittest.TestCase):
         self.assertIn('property="og:image" content="http://localhost/static/og.png"', html)
         self.assertEqual(self.c.get("/static/og.png").status_code, 200)
         for text in ("₹149", "₹199", "₹599", "₹2,000", "₹5,999", 'data-usd="$9"', 'data-usd-m="$19"', "MOST POPULAR", "1,000 DMs every month", "25 AI replies", "AI DM agent",
-                     "Giveaway picker", "Connect Claude (MCP)", "5% + GST"):
+                     "Giveaway picker", "Connect ChatGPT &amp; Claude (MCP)", "5% + GST"):
             self.assertIn(text, html)
+
+    def test_connect_ai_tab(self):
+        import plans
+        self.login()
+        page = self.c.get("/app/ai").get_data(as_text=True)
+        for x in ("ChatGPT", "Claude Code", "Cursor", "Gemini CLI", "mcp-remote", 'href="/app/ai" data-nav="ai"', "Create AI link"):
+            self.assertIn(x, page)
+        self.assertIn('href="/app/ai"', self.c.get("/app/settings").get_data(as_text=True))
+        with mock.patch.object(plans, "LOCKS_ON", False):
+            d = self.c.post("/api/mcp-key", json={}).get_json()
+        self.assertTrue(d["url"].endswith("/mcp?key=" + d["key"]))
+        # ChatGPT and claude.ai send the key inside the URL (no header)
+        init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                                             "clientInfo": {"name": "openai-mcp", "version": "1"}}}
+        with mock.patch.object(plans, "LOCKS_ON", False):
+            r = saas.app.test_client().post("/mcp?key=" + d["key"], json=init)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json()["result"]["protocolVersion"], "2025-06-18")
+        self.assertIn("Connect AI", saas.app.test_client().post("/mcp", json=init).get_json()["error"])
 
     def test_referral_sticks_across_browsers(self):
         """The invite counts when Instagram is connected from another browser, after signing out, or when typed in."""
