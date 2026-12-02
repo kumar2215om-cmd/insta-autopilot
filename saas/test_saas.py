@@ -2686,7 +2686,12 @@ class SaasTest(unittest.TestCase):
         self.enterContext(mock.patch.dict(os.environ, RAZORPAY_KEY_ID="rzp_test_k", RAZORPAY_KEY_SECRET="sek"))
         store.set_json(store.account_key("1789", "shop"), [{"id": "abcdef1234", "title": "Pack", "price": 99, "file_id": "x", "enabled": True}])
         anon = saas.app.test_client()
-        self.assertIn("isn't on sale right now", anon.get("/creator/p/abcdef1234").get_data(as_text=True))
+        page = anon.get("/creator/p/abcdef1234").get_data(as_text=True)
+        self.assertIn("isn't on sale right now", page)
+        self.assertNotIn("Only you see this", page)  # buyers never see the creator's setup hint
+        mine = self.c.get("/creator/p/abcdef1234").get_data(as_text=True)
+        self.assertIn("Only you see this", mine)
+        self.assertIn("Add bank account", mine)
         self.assertEqual(anon.post("/creator/p/abcdef1234/order", json={"email": "a@b.co"}).status_code, 400)
         self.assertFalse(shop.can_sell({}))
 

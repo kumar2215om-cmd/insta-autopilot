@@ -11,20 +11,34 @@
 <link rel="icon" href="{{ acc.pic or 'data:,' }}">
 {% include "_bio_style.html" %}
 <style>
-  .pcard { margin-top:18px; }
-  .pcard .cover { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; border-bottom:2px solid var(--line); }
-  .pcard .ph { aspect-ratio:4/3; display:grid; place-items:center; font-size:84px; background:var(--thumb); border-bottom:2px solid var(--line); }
-  .pcard .body { padding:18px 18px 20px; }
-  .pcard h1 { font-size:30px; margin:0 0 6px; }
-  .price-big { font:900 34px Inter, sans-serif; margin:6px 0 10px; }
-  .desc { white-space:pre-line; color:var(--card-mute); font-weight:600; line-height:1.55; margin:0 0 16px; }
+  .wrap.pg { max-width:1060px; }
+  .pg .card, .t-studio .pg .card { transition:none; }
+  .pg .card:hover, .pg .card:active, .t-studio .pg .card:hover { transform:none; }
+  .t-studio .pg .card:hover { box-shadow:6px 6px 0 #111318; }
+  .pgrid { display:grid; gap:18px; margin-top:18px; grid-template-columns:minmax(0, 1fr); }
+  .media .cover { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; }
+  .ph { aspect-ratio:4/3; position:relative; display:flex; flex-direction:column; justify-content:flex-end; gap:10px; padding:24px;
+        background:radial-gradient(rgba(255,255,255,.18) 1.2px, transparent 1.6px) 0 0/18px 18px, linear-gradient(140deg, var(--rose), var(--cer)); color:#fff; overflow:hidden; }
+  .ph .emo2 { position:absolute; top:18px; right:22px; font-size:clamp(64px, 14vw, 120px); line-height:1; transform:rotate(8deg); filter:drop-shadow(4px 6px 0 rgba(0,0,0,.18)); }
+  .ph .pt { font:900 clamp(24px, 4.4vw, 40px)/1.08 Inter, sans-serif; letter-spacing:-.02em; max-width:85%; text-wrap:balance; text-shadow:0 2px 12px rgba(0,0,0,.18); }
+  .ph .by { font:800 12px 'JetBrains Mono', monospace; text-transform:uppercase; letter-spacing:.08em; opacity:.9; }
+  .t-studio .ph { background:radial-gradient(rgba(17,19,24,.16) 1.2px, transparent 1.6px) 0 0/18px 18px, #2E3BFF; }
+  .t-studio .ph .pt { font-family:'Bricolage Grotesque', Manrope, sans-serif; font-weight:800; text-shadow:none; }
+  .t-studio .ph .pt span { background:#D4FF3A; color:#111318; padding:0 .12em; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+  .pbox { padding:22px 20px; }
+  .kind { display:inline-block; font:800 11.5px 'JetBrains Mono', monospace; text-transform:uppercase; letter-spacing:.08em; color:var(--rose); margin:0 0 8px; }
+  .pbox h1 { font-size:clamp(24px, 3.2vw, 32px); line-height:1.12; margin:0 0 10px; text-wrap:balance; }
+  .price-big { font:900 36px Inter, sans-serif; margin:0 0 14px; letter-spacing:-.02em; }
+  .about { padding:22px 20px; }
+  .about h2 { font-size:18px; margin:0 0 10px; }
+  .desc { white-space:pre-line; color:var(--card-ink); font-weight:500; font-size:16px; line-height:1.65; margin:0; overflow-wrap:anywhere; }
   .buy { display:grid; gap:10px; }
   .buy input { width:100%; padding:13px 14px; border-radius:12px; border:2px solid var(--line); font-weight:600; font-size:16px; font-family:inherit; background:transparent; color:inherit; }
   .buy > button { padding:15px; border-radius:999px; border:0; background:var(--rose); color:#fff; font-weight:900; font-size:17px; font-family:inherit; cursor:pointer; }
   .buy > button:disabled { opacity:.6; cursor:default; }
   .msg { min-height:20px; font-weight:700; font-size:14px; margin:0; }
   .msg.err { color:#c2410c; }
-  .info { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:0 0 14px; font-size:15px; }
+  .info { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:0 0 16px; font-size:15px; }
   .pill2 { font:800 12px 'JetBrains Mono', monospace; text-transform:uppercase; background:#D4FF3A; color:#111318; border:2px solid #111318; border-radius:999px; padding:3px 10px; }
   .pill2.bad { background:#FDECEC; color:#E5484D; border-color:#E5484D; }
   .muted2 { color:var(--card-mute); font-weight:600; font-size:14px; margin:0; }
@@ -34,28 +48,45 @@
   .dayrow button, .times button { flex:none; border:2px solid var(--line); background:var(--card); color:var(--card-ink); border-radius:12px; padding:8px 12px; font-weight:800; font-size:13px; font-family:inherit; cursor:pointer; }
   .times { display:grid; grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:8px; }
   .dayrow button[aria-pressed="true"], .times button[aria-pressed="true"] { background:#2E3BFF; border-color:#111318; color:#fff; }
-  .trust { display:flex; gap:12px; flex-wrap:wrap; font-size:12.5px; color:var(--card-mute); font-weight:700; margin-top:12px; }
-  .t-studio .pcard .cover, .t-studio .pcard .ph { border-bottom:3px solid #111318; }
+  .trust { display:grid; gap:6px; font-size:13px; color:var(--card-mute); font-weight:700; margin-top:16px; padding-top:14px; border-top:1px dashed color-mix(in srgb, var(--card-mute) 45%, transparent); }
+  .off { display:flex; gap:12px; align-items:flex-start; border-radius:14px; padding:14px 16px; background:color-mix(in srgb, var(--card-mute) 10%, var(--card)); }
+  .off .ic { font-size:22px; line-height:1.2; }
+  .off b { display:block; font-size:15.5px; }
+  .off p { margin:4px 0 0; color:var(--card-mute); font-weight:600; font-size:14px; line-height:1.5; }
+  .off.mine { background:#FFF8EC; color:#7A4A06; border:2px dashed #F5C98B; margin-top:10px; }
+  .off.mine p { color:#7A4A06; }
+  .off.mine a { color:inherit; font-weight:800; }
   .t-studio .price-big { font-family:'Bricolage Grotesque', Manrope, sans-serif; }
+  .t-studio .media .cover, .t-studio .ph { border-bottom:0; }
   .t-studio .buy input { border:2.5px solid #111318; }
   .t-studio .buy > button { background:#2E3BFF; border:2.5px solid #111318; box-shadow:4px 4px 0 #111318; }
+  .t-studio .kind { color:#2E3BFF; }
+  @media (min-width:860px) {
+    .pgrid { grid-template-columns:minmax(0, 1.2fr) minmax(330px, 1fr); grid-template-areas:"media box" "about box"; align-items:start; gap:24px; }
+    .media { grid-area:media; } .about { grid-area:about; }
+    .pbox { grid-area:box; position:sticky; top:20px; padding:26px 24px; }
+  }
 </style>
 </head>
 <body class="t-{{ page.theme }}">
-<div class="wrap">
+{% set icon = {"event": "🎟", "booking": "🗓", "locked": "🔒"}.get(kind, "📦") %}
+<div class="wrap pg">
   <div class="top">
     <a class="av" href="/{{ acc.username }}" aria-label="@{{ acc.username }}">{% if acc.pic %}<img src="{{ acc.pic }}" alt="">{% else %}<div class="ini">{{ (acc.username or "?")[0]|upper }}</div>{% endif %}</a>
     <div><div class="handle">@{{ acc.username }}</div><div class="tags"><span class="tag">{{ {"event": "live event", "booking": "1:1 call", "locked": "members only"}.get(kind, "digital product") }}</span></div></div>
   </div>
-  <div class="card shadow pcard">
-    {% if prod.cover %}<img class="cover" src="{{ prod.cover }}" alt="">{% else %}<div class="ph" aria-hidden="true">{{ {"event": "🎟", "booking": "🗓", "locked": "🔒"}.get(kind, "📦") }}</div>{% endif %}
-    <div class="body">
+  <div class="pgrid">
+    <div class="card shadow media">
+      {% if prod.cover %}<img class="cover" src="{{ prod.cover }}" alt="">
+      {% else %}<div class="ph" aria-hidden="true"><span class="emo2">{{ icon }}</span><span class="by">@{{ acc.username }}</span><span class="pt"><span>{{ prod.title }}</span></span></div>{% endif %}
+    </div>
+    <aside class="card shadow pbox">
+      <span class="kind">{{ icon }} {{ {"event": "Live event", "booking": "1:1 call", "locked": "Members only"}.get(kind, "Digital download") }}</span>
       <h1>{{ prod.title }}</h1>
       <div class="price-big">₹{{ "{:,}".format(prod.price) }}</div>
       {% if kind == "event" %}<div class="info"><b>📅 {{ when }}</b>{% if seats is not none %}<span class="pill2 {{ 'bad' if seats == 0 }}">{{ "Sold out" if seats == 0 else seats ~ " seat" ~ ("s" if seats != 1 else "") ~ " left" }}</span>{% endif %}{% if over %}<span class="pill2 bad">This event is over</span>{% endif %}</div>
       {% elif kind == "booking" %}<div class="info"><b>🗓 1:1 session · {{ prod.minutes }} min</b><span class="muted2">Available {{ days }}</span></div>
       {% elif kind == "locked" %}<div class="info"><b>🔒 Unlocks instantly after payment</b></div>{% endif %}
-      {% if prod.desc %}<p class="desc">{{ prod.desc }}</p>{% endif %}
       {% if can_buy %}
       <form class="buy" id="buy" novalidate>
         {% if kind == "booking" %}<div class="slots" id="slots"><p class="muted2">Loading free times…</p></div>{% endif %}
@@ -66,9 +97,20 @@
       </form>
       <div class="trust"><span>⚡ {{ {"event": "Instant confirmation", "booking": "Instant confirmation", "locked": "Instant access"}.get(kind, "Instant download") }}</span><span>🔒 UPI, cards, netbanking via Razorpay</span><span>✉️ {{ "Reminder on the day" if kind in ("event", "booking") else "Link emailed to you" }}</span></div>
       {% else %}
-      <p class="msg">This product isn't on sale right now. Please check again soon.</p>
+      <div class="off"><span class="ic" aria-hidden="true">{{ "⏰" if over else "⏸" }}</span><div><b>{{ "This event is over" if over else "Not on sale right now" }}</b>
+        <p>{% if over %}Follow <a href="/{{ acc.username }}">@{{ acc.username }}</a> for the next one.{% else %}This product isn't on sale right now. Please check again soon.{% endif %}</p></div></div>
+      {% if why and why != "over" %}
+      <div class="off mine"><span class="ic" aria-hidden="true">👀</span><div><b>Only you see this: why buyers can't pay yet</b>
+        <p>{% if why == "payments_off" %}Payments aren't switched on for ReplyInbox stores yet. Nothing to do on your side.
+        {% elif why == "verifying" %}Your bank account is still being verified. Selling starts when it's active. <a href="/app/payments">Check Payments →</a>
+        {% else %}Add your bank account so money from sales reaches you. <a href="/app/payments">Add bank account →</a>{% endif %}</p></div></div>
       {% endif %}
-    </div>
+      {% endif %}
+    </aside>
+    {% if prod.desc %}
+    <section class="card shadow about"><h2>{{ {"event": "About this event", "booking": "About this call", "locked": "What you unlock"}.get(kind, "What you get") }}</h2>
+      <p class="desc">{{ prod.desc }}</p></section>
+    {% endif %}
   </div>
   <footer>Sold by <a href="/{{ acc.username }}">@{{ acc.username }}</a><br><span class="made">Made with <a href="/">{{ brand }}</a> · <a href="/terms">Terms</a> · <a href="/refund">Refunds</a></span></footer>
 </div>

@@ -2512,8 +2512,13 @@ def product_page(username, pid):
     page = store.load_page(acc["id"]) or default_page(acc)
     kind = prod.get("type", "file")
     over = kind == "event" and prod["start"] + prod.get("minutes", 60) * 60 < time.time()
+    can_buy = shop.ready() and bool(owner) and shop.can_sell(owner) and not over
+    why = ""  # only the creator (signed in to this account) sees why buyers can't pay
+    if not can_buy and session.get("uid") == acc["id"]:
+        status = shop.payout(owner).get("status") if owner else ""
+        why = ("over" if over else "payments_off" if not shop.ready() else "verifying" if status else "no_bank")
     return render_template("product.html", acc=public_account(acc), prod=prod, page={**page, "theme": theme_of(page)},
-                           can_buy=shop.ready() and bool(owner) and shop.can_sell(owner) and not over, kind=kind, over=over,
+                           can_buy=can_buy, why=why, kind=kind, over=over,
                            when=shop.when_text(prod["start"], prod.get("minutes", 0)) if kind == "event" else "",
                            seats=shop.seats_left(prod) if kind == "event" else None,
                            days=", ".join(shop.DAYS[d] for d in prod.get("days", [])) if kind == "booking" else "")

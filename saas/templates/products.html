@@ -17,8 +17,20 @@
   .prod .meta { font:500 12.5px var(--mono); color:var(--mute); }
   .prod .acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
   .edit { display:grid; gap:12px; }
-  .drop { border:2px dashed var(--line); border-radius:14px; padding:16px; text-align:center; cursor:pointer; background:var(--bg); }
-  .drop:hover { border-color:var(--accent); }
+  .drop { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; width:100%; min-height:96px; box-sizing:border-box;
+          margin-top:2px; border:2px dashed var(--line); border-radius:14px; padding:16px; text-align:center; cursor:pointer; background:var(--bg); }
+  .drop:hover, .drop.over { border-color:var(--accent); background:var(--accent-soft); }
+  .drop:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+  .drop .dic { font-size:24px; line-height:1; }
+  .drop #eFileName { font-weight:700; font-size:14.5px; word-break:break-all; }
+  .sale { display:flex; align-items:center; gap:10px; margin-top:6px; padding-top:14px; border-top:1px solid var(--line2); font-weight:700; font-size:14px; cursor:pointer; }
+  .sale input { width:18px; height:18px; margin:0; }
+  .sellnote { display:flex; gap:12px; align-items:flex-start; background:#FFF8EC; color:#7A4A06; border:1px solid #F5C98B; margin-bottom:16px; }
+  .sellnote[hidden] { display:none; }
+  .sellnote a { color:inherit; font-weight:700; }
+  .sellnote .ic { font-size:22px; line-height:1.2; }
+  .sellnote p { margin:4px 0 0; }
+  .badge.warn { background:#FFF4E5; color:#B45309; border-color:#F5C98B; }
   .types { display:flex; gap:8px; flex-wrap:wrap; }
   .types button { border:1.5px solid #CFCEC6; background:var(--card); border-radius:999px; padding:8px 14px; font:700 13.5px var(--text); cursor:pointer; color:var(--ink); }
   .types button[aria-pressed="true"] { background:#111318; color:#fff; border-color:#111318; }
@@ -32,6 +44,7 @@
 {% if role != "owner" and not acc.demo %}
 <section class="card"><p class="muted" style="margin:0">Only the account owner can manage products and payouts.</p></section>
 {% else %}
+<section class="banner sellnote" id="sellNote" hidden></section>
 <section class="card" id="editCard" hidden>
   <h2 id="eTitle">New product</h2>
   <form class="edit fields" id="eForm">
@@ -46,7 +59,7 @@
       <div class="full t-locked"><label class="f" for="eContent">What they unlock <span class="muted">(text and links, shown after paying)</span></label>
         <textarea id="eContent" rows="5" maxlength="5000" placeholder="e.g. Private Notion link, discount code, WhatsApp group invite, the full prompt list…"></textarea></div>
       <div class="full t-file t-locked"><label class="f"><span class="t-file">File buyers get</span><span class="t-locked">Optional file</span> <span class="muted">(PDF, zip… up to 4 MB)</span></label>
-        <label class="drop"><input type="file" id="eFile" hidden><span id="eFileName">Choose a file</span></label></div>
+        <label class="drop" id="eDrop"><input type="file" id="eFile" class="sr-only"><span class="dic" aria-hidden="true">📎</span><span id="eFileName">Choose a file</span><span class="muted small">or drag it here</span></label></div>
       <div class="t-event"><label class="f" for="eStart">Date and time (IST)</label><input id="eStart" type="datetime-local"></div>
       <div class="t-event t-booking"><label class="f" for="eMin">Length (minutes)</label><input type="text" id="eMin" inputmode="numeric" placeholder="60"></div>
       <div class="t-event"><label class="f" for="eCap">Seats <span class="muted">(0 = no limit)</span></label><input type="text" id="eCap" inputmode="numeric" placeholder="0"></div>
@@ -56,7 +69,7 @@
       <div class="t-booking"><label class="f" for="eAhead">Bookable up to (days ahead)</label><input type="text" id="eAhead" inputmode="numeric" placeholder="14"></div>
       <div class="t-booking"><label class="f" for="eNotice">Minimum notice (hours)</label><input type="text" id="eNotice" inputmode="numeric" placeholder="3"></div>
       <div class="full t-event t-booking"><label class="f" for="eJoin">Join link <span class="muted">(Zoom, Google Meet, YouTube Live… shown only to buyers; optional)</span></label><input id="eJoin" type="url" placeholder="https://meet.google.com/…"></div>
-      <label class="small full"><input type="checkbox" id="eOn" checked> For sale</label>
+      <label class="sale full"><input type="checkbox" id="eOn" checked> For sale <span class="muted small" style="font-weight:500">(untick to hide it)</span></label>
     </div>
     <p class="muted small" id="eSplit" style="margin:0"></p>
     <div class="row" style="gap:10px"><button class="btn" type="submit">Save product</button><button class="btn ghost" type="button" id="eCancel">Cancel</button><span class="small" id="eMsg"></span></div>
@@ -95,7 +108,7 @@ function drawProds() {
   const fee = S.plan_fee;
   $("prods").innerHTML = S.products.length ? S.products.map(p => `<div class="prod">
       <div class="cv" style="${p.cover ? `background-image:url('${esc(p.cover)}')` : ""}">${p.cover ? "" : ({event: "🎟", booking: "🗓", locked: "🔒"}[p.type] || "📦")}</div>
-      <div><b>${esc(p.title)}</b> ${p.enabled ? "" : `<span class="badge">hidden</span>`}<div class="meta">${TYPE_LABEL[p.type || "file"]} · ₹${fmt(p.price)} · ${fmt(p.sales || 0)} sold · ₹${fmt(p.revenue || 0)}${p.when ? " · " + esc(p.when) : ""}${p.seats_left != null ? ` · ${p.seats_left} seats left` : ""}${(p.type || "file") === "file" ? " · " + esc(p.file_name || "") : ""}</div></div>
+      <div><b>${esc(p.title)}</b> ${p.enabled ? (sellable() ? "" : `<span class="badge warn">can't be bought yet</span>`) : `<span class="badge">hidden</span>`}<div class="meta">${TYPE_LABEL[p.type || "file"]} · ₹${fmt(p.price)} · ${fmt(p.sales || 0)} sold · ₹${fmt(p.revenue || 0)}${p.when ? " · " + esc(p.when) : ""}${p.seats_left != null ? ` · ${p.seats_left} seats left` : ""}${(p.type || "file") === "file" ? " · " + esc(p.file_name || "") : ""}</div></div>
       <div class="acts"><button class="btn sm" type="button" data-copy="${esc(p.url)}">Copy link</button><a class="btn ghost sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open</a>
         <button class="btn ghost sm" type="button" data-edit="${esc(p.id)}">Edit</button>
         <button class="btn ghost sm" type="button" data-dup="${esc(p.id)}" title="Make a hidden copy">Duplicate</button>
@@ -125,11 +138,27 @@ function openEdit(p) {
   $("eOn").checked = p ? p.enabled !== false : true; $("eFileName").textContent = p ? `📎 ${p.file_name} · choose to replace` : "Choose a file"; $("eMsg").textContent = "";
   splitText(); $("editCard").scrollIntoView({behavior: "smooth", block: "start"});
 }
-async function load() { S = await api("/api/shop"); drawProds(); }
+const sellable = () => S && S.ready && (S.payout || {}).status === "activated";
+function drawNote() {
+  const n = $("sellNote"); if (!S || S.demo || sellable()) { n.hidden = true; return; }
+  const st = (S.payout || {}).status;
+  n.innerHTML = !S.ready
+    ? `<span class="ic" aria-hidden="true">⏸</span><div><b>Selling isn't switched on yet.</b><p class="small">Payments are being set up on ReplyInbox. Your product pages show "not on sale" until then.</p></div>`
+    : st
+    ? `<span class="ic" aria-hidden="true">⏳</span><div><b>Your bank account is being verified (${esc(st)}).</b><p class="small">Buyers can't pay until it's active. This usually takes 1–2 working days. <a href="/app/payments">Check Payments →</a></p></div>`
+    : `<span class="ic" aria-hidden="true">🏦</span><div><b>Add your bank account to start selling.</b><p class="small">Your product pages show "not on sale" until payouts are set up. <a href="/app/payments">Add bank account in Payments →</a></p></div>`;
+  n.hidden = false;
+}
+async function load() { S = await api("/api/shop"); drawNote(); drawProds(); }
 $("addProd").onclick = () => S && !S.demo ? openEdit(null) : toast("Not available in the demo");
 $("eCancel").onclick = () => { $("editCard").hidden = true; };
 document.querySelectorAll("[data-type]").forEach(b => b.onclick = () => setType(b.dataset.type));
 $("ePrice").oninput = splitText;
+const drop = $("eDrop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, () => drop.classList.remove("over")));
+drop.addEventListener("drop", (e) => { e.preventDefault(); if (!e.dataTransfer.files.length) return;
+  $("eFile").files = e.dataTransfer.files; $("eFile").dispatchEvent(new Event("change")); });
 $("eFile").onchange = async () => {
   const f = $("eFile").files[0]; if (!f) return;
   if (f.size > 4 * 1048576) { $("eMsg").textContent = "Over 4 MB. Zip it smaller or split it."; return; }
