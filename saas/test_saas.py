@@ -3298,6 +3298,17 @@ class SaasTest(unittest.TestCase):
         store.redis("SET", f"s:asstuse:1789:{assistant._day()}", 999)
         self.assertIn("today", self.c.post("/api/assistant", json={"text": "hi"}).get_json()["error"])
         self.assertEqual(self.c.post("/api/assistant/reset", json={}).get_json()["shown"], [])
+        # a brand's very first DM while the welcome message is on: welcomed AND read by the agents, with a notification
+        import push
+        self.c.put("/api/welcome", json={"enabled": True, "text": "Hi {username}! Kya chahiye?"})
+        fake.queue += [{"is_brand_offer": True, "brand": "Mamaearth", "offer": "1 reel", "budget": "₹20,000", "deliverables": "1 reel",
+                        "timeline": "Jan", "fit": "good", "why": "Beauty audience", "missing": []},
+                       {"temperature": "warm", "interest": "collab", "reason": "brand", "name": "", "next_step": "Reply"}]
+        self.hook(dm("Hello! Mamaearth here, paid collab for 1 reel, budget 20k?", sender="93", mid="b1"))
+        self.assertIn("Kya chahiye", json.dumps(self.ig.messages()[-1]))
+        self.assertIn("Mamaearth", [b["brand"] for b in self.c.get("/api/agents").get_json()["brands"]])
+        self.assertIn("Brand request", push.latest("1789")["title"])
+        self.assertIn("Mamaearth here", ai_agent.messages("1789", "93")[-1]["text"])  # in the inbox too
         self.assertIn("Lead Qualifier", self.c.get("/app/agents").get_data(as_text=True))
         self.assertIn("What should we work on", self.c.get("/app").get_data(as_text=True))
 
