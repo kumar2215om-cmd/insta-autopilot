@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 {% set icon = {"event": "🎟", "booking": "🗓", "locked": "🔒"}.get(kind, "📦") %}
-{% set label = prod.button or ({"event": "Get ticket", "booking": "Book", "locked": "Unlock"}.get(kind, "Buy now") ~ " · ₹" ~ "{:,}".format(prod.price)) %}
+{% set pwyw = prod.price_mode == "pwyw" %}
+{% set extras = pwyw or usd or bump or (prod.gst and prod.gst.enabled) or has_coupons %}
+{% set label = prod.button or ({"event": "Get ticket", "booking": "Book", "locked": "Unlock"}.get(kind, "Buy now") ~ ("" if pwyw else " · ₹" ~ "{:,}".format(prod.price))) %}
 {% set sold_out = (kind == "event" and seats == 0) or stock == 0 %}
 <title>{{ prod.title }} · @{{ acc.username }}</title>
 <meta name="description" content="{{ (prod.desc or prod.title)|replace('*', '')|striptags|truncate(150) }}">
@@ -70,6 +72,15 @@
   .offbox .ic { font-size:22px; line-height:1.2; } .offbox b { display:block; }
   .offbox p { margin:4px 0 0; color:var(--mute); font-weight:600; font-size:14px; line-height:1.5; }
   .offbox.mine { background:#FFF8EC; color:#7A4A06; border:2px dashed #F5C98B; } .offbox.mine p, .offbox.mine a { color:#7A4A06; } .offbox.mine a { font-weight:800; }
+  body[data-cur="USD"] .inr, body[data-cur="INR"] .usd { display:none !important; }
+  .cur { border:0; background:none; color:var(--acc); font:800 13px Manrope, sans-serif; cursor:pointer; padding:0; justify-self:start; text-decoration:underline; }
+  .gstl { font-size:13px; font-weight:700; color:var(--mute); margin:-6px 0 0; }
+  .f2 { font-weight:800; font-size:13.5px; margin:0 0 -4px; }
+  .bump { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border:2px dashed var(--coral); border-radius:14px; background:rgba(255,91,58,.07); cursor:pointer; }
+  .bump input { width:20px; height:20px; margin-top:2px; accent-color:var(--acc); flex:none; }
+  .bump b { display:block; font-size:14.5px; } .bump span { font-size:13px; color:var(--mute); font-weight:600; }
+  .tot { display:flex; justify-content:space-between; font-weight:800; font-size:15px; padding-top:4px; }
+  .tot small { display:block; font-weight:600; font-size:12px; color:var(--mute); }
   .legal { text-align:center; font-size:13px; margin-top:22px; } .legal a { color:var(--mute); margin:0 6px; }
   .mbar { display:none; }
   @media (max-width:900px) {
@@ -89,7 +100,7 @@ fbq('init', '{{ prod.pixel }}'); fbq('track', 'PageView'); fbq('track', 'ViewCon
 </script>
 {% endif %}
 </head>
-<body class="{{ 'dark' if prod.theme == 'dark' }}{{ ' hasbar' if can_buy and not sold_out }}">
+<body class="{{ 'dark' if prod.theme == 'dark' }}{{ ' hasbar' if can_buy and not sold_out }}" data-cur="{{ 'USD' if usd and abroad else 'INR' }}">
 <header class="top">
   <a class="av" href="/{{ acc.username }}" aria-label="@{{ acc.username }}">{% if acc.pic %}<img src="{{ acc.pic }}" alt="">{% else %}{{ (acc.username or "?")[0]|upper }}{% endif %}</a>
   <a href="/{{ acc.username }}"><b>@{{ acc.username }}</b></a>
@@ -123,7 +134,11 @@ fbq('init', '{{ prod.pixel }}'); fbq('track', 'PageView'); fbq('track', 'ViewCon
 
   <aside class="box buy" id="buy">
     <span class="kind">{{ icon }} {{ prod.title|truncate(48) }}</span>
-    <div class="price"><b id="pnow">₹{{ "{:,}".format(prod.price) }}</b>{% if prod.mrp and prod.mrp > prod.price %}<s>₹{{ "{:,}".format(prod.mrp) }}</s><span class="off">{{ ((1 - prod.price / prod.mrp) * 100)|round|int }}% off</span>{% endif %}</div>
+    <div class="price">{% if pwyw %}<b>₹{{ "{:,}".format(prod.price) }}+</b><span class="muted" style="font-weight:700">Pay what you want</span>
+      {% else %}<b class="inr" id="pnow">₹{{ "{:,}".format(prod.price) }}</b>{% if prod.mrp and prod.mrp > prod.price %}<s class="inr">₹{{ "{:,}".format(prod.mrp) }}</s><span class="off inr">{{ ((1 - prod.price / prod.mrp) * 100)|round|int }}% off</span>{% endif %}
+      {% if usd %}<b class="usd" id="pusd">${{ "{:,}".format(usd) }}</b>{% endif %}{% endif %}</div>
+    {% if prod.gst and prod.gst.enabled %}<p class="gstl inr">+ {{ prod.gst.pct }}% GST{% if prod.gst.gstin %} · GST invoice details in your email{% endif %}</p>{% endif %}
+    {% if usd %}<button type="button" class="cur" id="cur"><span class="inr">Outside India? Pay in US$</span><span class="usd">In India? Pay in ₹ (UPI)</span></button>{% endif %}
     {% if kind == "event" and (seats is not none or over) %}<div class="info">{% if seats is not none %}<span class="pill2 {{ 'bad' if seats == 0 }}">{{ "Sold out" if seats == 0 else seats ~ " seat" ~ ("s" if seats != 1 else "") ~ " left" }}</span>{% endif %}{% if over %}<span class="pill2 bad">This event is over</span>{% endif %}</div>
     {% elif kind == "booking" %}<div class="info"><b>🗓 1:1 session · {{ prod.minutes }} min</b><span class="muted2">Available {{ days }}</span></div>
     {% elif stock == 0 %}<div class="info"><span class="pill2 bad">Sold out</span></div>{% endif %}
@@ -133,8 +148,12 @@ fbq('init', '{{ prod.pixel }}'); fbq('track', 'PageView'); fbq('track', 'ViewCon
       <input class="field" id="email" type="email" placeholder="Email ({{ 'confirmation' if kind in ('event', 'booking') else 'your access' }} is sent here)" autocomplete="email" required aria-label="Your email">
       <input class="field" id="name" type="text" placeholder="Your name{{ '' if kind == 'booking' else ' (optional)' }}" autocomplete="name" aria-label="Your name">
       {% if prod.ask_phone %}<input class="field" id="phone" type="tel" inputmode="numeric" placeholder="Mobile number" autocomplete="tel" aria-label="Mobile number" required>{% endif %}
+      {% if pwyw %}<label class="f2" for="amount">Your price (₹{{ "{:,}".format(prod.price) }} or more)</label>
+      <input class="field" id="amount" type="number" min="{{ prod.price }}" step="1" value="{{ prod.price }}" inputmode="numeric" aria-label="Your price in ₹">{% endif %}
       {% if has_coupons %}<div class="cpn"><input class="field" id="coupon" type="text" placeholder="Coupon code" aria-label="Coupon code" autocomplete="off"><button type="button" id="apply">Apply</button></div>
       <p class="cpnmsg" id="cpnmsg" role="status" aria-live="polite"></p>{% endif %}
+      {% if bump %}<label class="bump inr"><input type="checkbox" id="bump"><div><b>Yes, add {{ prod.bump.title }} for ₹{{ "{:,}".format(prod.bump.price) }}</b>{% if prod.bump.desc %}<span>{{ prod.bump.desc }}</span>{% endif %}</div></label>{% endif %}
+      {% if extras %}<div class="tot" id="tot" hidden></div>{% endif %}
       <button class="btn" type="submit" id="go">{{ label }}</button>
       <p class="msg" id="msg" role="status" aria-live="polite"></p>
     </form>
@@ -151,7 +170,7 @@ fbq('init', '{{ prod.pixel }}'); fbq('track', 'PageView'); fbq('track', 'ViewCon
     {% endif %}
   </aside>
 </main>
-{% if can_buy and not sold_out %}<div class="mbar"><b>₹{{ "{:,}".format(prod.price) }}</b>{% if prod.mrp and prod.mrp > prod.price %}<s>₹{{ "{:,}".format(prod.mrp) }}</s>{% endif %}
+{% if can_buy and not sold_out %}<div class="mbar">{% if pwyw %}<b>₹{{ "{:,}".format(prod.price) }}+</b>{% else %}<b class="inr">₹{{ "{:,}".format(prod.price) }}</b>{% if prod.mrp and prod.mrp > prod.price %}<s class="inr">₹{{ "{:,}".format(prod.mrp) }}</s>{% endif %}{% if usd %}<b class="usd">${{ "{:,}".format(usd) }}</b>{% endif %}{% endif %}
   <a class="btn" href="#buy" id="mgo">{{ prod.button or {"event": "Get ticket", "booking": "Book", "locked": "Unlock"}.get(kind, "Buy now") }}</a></div>{% endif %}
 <p class="made">Sold by <a href="/{{ acc.username }}">@{{ acc.username }}</a> · Made with <a href="/">{{ brand }}</a></p>
 {% if can_buy and not sold_out %}
@@ -169,15 +188,32 @@ function loadCheckout() {
 }
 $("mgo").onclick = (e) => { e.preventDefault(); $("buy").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); setTimeout(() => $("email").focus(), 300); };
 let coupon = "";
-{% if has_coupons %}
-$("apply").onclick = async () => {
-  const code = $("coupon").value.trim(); const m = $("cpnmsg");
-  if (!code) { coupon = ""; $("pnow").textContent = fmtR({{ prod.price }}); m.textContent = ""; return; }
-  try { const d = await post(base + "/coupon", {code}); coupon = d.code; $("pnow").textContent = fmtR(d.price);
-    $("go").textContent = $("go").textContent.replace(/₹[\d,]+/, fmtR(d.price)); m.className = "cpnmsg ok"; m.textContent = `✓ ${d.code} applied: you save ${fmtR(d.off)}`; }
-  catch (err) { coupon = ""; $("pnow").textContent = fmtR({{ prod.price }}); m.className = "cpnmsg err"; m.textContent = err.message; }
-};
-{% endif %}
+const cur = () => document.body.dataset.cur, num = (n, c) => (c === "USD" ? "$" : "₹") + Number(n).toLocaleString("en-IN");
+const amount = () => $("amount") ? $("amount").value : undefined, bumped = () => !!($("bump") && $("bump").checked && cur() === "INR");
+let qt = null;
+async function quote(showCoupon) {
+  // The server works out the exact total (coupon, GST, add-on, currency); this shows it before paying.
+  {% if extras %}
+  const m = $("cpnmsg");
+  try {
+    const d = await post(base + "/coupon", {code: coupon, amount: amount(), currency: cur(), bump: bumped()});
+    if ($("pnow") && cur() === "INR" && !$("amount")) $("pnow").textContent = num(d.price, "INR");
+    if ($("pusd") && cur() === "USD") $("pusd").textContent = num(d.price, "USD");
+    const parts = [num(d.price, d.currency)].concat(d.gst ? [num(d.gst, d.currency) + " GST"] : [], d.bump ? [num(d.bump, d.currency) + " add-on"] : []);
+    $("tot").hidden = false; $("tot").innerHTML = `<span>Total${parts.length > 1 ? `<small>${parts.join(" + ")}</small>` : ""}</span><span>${num(d.total, d.currency)}</span>`;
+    if (!{{ (prod.button or "")|tojson }}) $("go").textContent = {{ {"event": "Get ticket", "booking": "Book", "locked": "Unlock"}.get(kind, "Buy now")|tojson }} + " · " + num(d.total, d.currency);
+    if (m && showCoupon) { m.className = "cpnmsg" + (coupon ? " ok" : ""); m.textContent = coupon ? `✓ ${d.code} applied: you save ${num(d.off, d.currency)}` : ""; }
+  } catch (err) {
+    if (m && coupon) { coupon = ""; m.className = "cpnmsg err"; m.textContent = err.message; quote(false); }
+    else if ($("tot")) { $("tot").hidden = false; $("tot").innerHTML = `<span style="color:var(--bad)">${err.message}</span>`; }
+  }
+  {% endif %}
+}
+if ($("apply")) $("apply").onclick = () => { coupon = $("coupon").value.trim(); quote(true); };
+if ($("cur")) $("cur").onclick = () => { document.body.dataset.cur = cur() === "USD" ? "INR" : "USD"; quote(false); };
+if ($("bump")) $("bump").onchange = () => quote(false);
+if ($("amount")) $("amount").oninput = () => { clearTimeout(qt); qt = setTimeout(() => quote(false), 350); };
+quote(false);
 let slot = null, D = [];
 {% if kind == "booking" %}
 function drawSlots(di) {
@@ -199,14 +235,15 @@ $("buyf").onsubmit = async (e) => {
   const b = $("go"); b.disabled = true; say("Opening payment…");
   try {
     await loadCheckout();
-    const o = await post(base + "/order", {email: $("email").value, name: $("name").value, phone: $("phone") ? $("phone").value : "", coupon, slot});
-    px("track", "InitiateCheckout", {content_name: {{ prod.title|tojson }}, value: o.amount / 100, currency: "INR"});
+    const o = await post(base + "/order", {email: $("email").value, name: $("name").value, phone: $("phone") ? $("phone").value : "", coupon, slot,
+      amount: amount(), currency: cur(), bump: bumped()});
+    px("track", "InitiateCheckout", {content_name: {{ prod.title|tojson }}, value: o.amount / 100, currency: o.currency});
     const rzp = new Razorpay({key: o.key, order_id: o.order_id, amount: o.amount, currency: o.currency, name: "@{{ acc.username }}",
       description: o.name, prefill: {email: o.email, name: $("name").value, contact: o.phone || ""}, theme: {color: "#2E3BFF"},
       handler: async (r) => {
         say("Payment received. One moment…");
         try { const d = await post(base + "/paid", {order_id: r.razorpay_order_id, payment_id: r.razorpay_payment_id, signature: r.razorpay_signature});
-          px("track", "Purchase", {content_name: {{ prod.title|tojson }}, value: o.amount / 100, currency: "INR"}); location.href = d.download; }
+          px("track", "Purchase", {content_name: {{ prod.title|tojson }}, value: o.amount / 100, currency: o.currency}); location.href = d.download; }
         catch (err) { say(err.message, true); }
       },
       modal: {ondismiss: () => { b.disabled = false; say(""); }}});

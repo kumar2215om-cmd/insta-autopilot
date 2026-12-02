@@ -239,16 +239,86 @@ def _page_extras(d, cur, price):
             "terms": d.get("terms", True) is not False, "coupons": coupons}
 
 
-def price_for(prod, code=""):
-    """(₹ to pay, coupon code used or None) for a product and an optional coupon code."""
-    code = _coupon_code(code)
-    if not code:
-        return prod["price"], None
-    cp = next((x for x in prod.get("coupons") or [] if x["code"] == code and x.get("on", True)), None)
-    if not cp or (cp.get("max") and cp.get("used", 0) >= cp["max"]):
-        raise ShopError("That coupon isn't valid.")
-    off = round(prod["price"] * cp["value"] / 100) if cp["kind"] == "pct" else cp["value"]
-    return max(1, prod["price"] - off), cp["code"]
+def _fx():
+    import courses
+    return courses.fx()
+
+
+def intl_price(p):
+    """The US$ price for buyers outside India (0 when it's off)."""
+    it = p.get("intl") or {}
+    return it.get("usd", 0) if it.get("enabled") and p.get("price_mode") != "pwyw" else 0
+
+
+def bump_target(acc_id, p):
+    """The bump offer's product ({id, title, price}) if it still exists and can be sold at checkout, else None."""
+    b = p.get("bump") or {}
+    if not b.get("enabled") or not b.get("id") or b["id"] == p.get("id"):
+        return None
+    t = get(acc_id, b["id"])
+    return {"id": t["id"], "title": t["title"]} if t and t.get("type", "file") in ("file", "locked") and t.get("enabled", True) else None
+
+
+def quote(acc_id, prod, amount=None, coupon="", currency="INR", bump=False):
+    """What a buyer pays, in whole rupees (or US$): {currency, base, item, coupon, gst, bump, total}.
+    base: the fixed price, or their own amount (at least the minimum) when the customer decides; item: after the coupon;
+    gst: added on top for Indian buyers when switched on; bump: the ticked add-on (rupee orders only)."""
+    usd = currency == "USD" and intl_price(prod) > 0
+    if usd:
+        base = intl_price(prod)
+    elif prod.get("price_mode") == "pwyw":
+        base = _int(amount, 0, 1000000, -1)
+        if base < prod["price"]:
+            raise ShopError(f"Enter an amount of at least ₹{prod['price']:,}.")
+    else:
+        base = prod["price"]
+    code, used = _coupon_code(coupon), None
+    item = base
+    if code:
+        cp = next((x for x in prod.get("coupons") or [] if x["code"] == code and x.get("on", True)), None)
+        if not cp or (cp.get("max") and cp.get("used", 0) >= cp["max"]):
+            raise ShopError("That coupon isn't valid.")
+        # flat coupons are in rupees; on a dollar price they take off the same value in dollars
+        off = round(base * cp["value"] / 100) if cp["kind"] == "pct" else (round(cp["value"] / _fx()) if usd else cp["value"])
+        item, used = max(1, base - off), cp["code"]
+    g = prod.get("gst") or {}
+    gst = round(item * g.get("pct", 18) / 100) if g.get("enabled") and not usd else 0
+    b = prod.get("bump") or {}
+    extra = b.get("price", 0) if bump and not usd and bump_target(acc_id, prod) else 0
+    return {"currency": "USD" if usd else "INR", "base": base, "item": item, "coupon": used, "gst": gst, "bump": extra,
+            "total": item + gst + extra}
+
+
+GSTIN_RE = r"\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]"
+
+
+def _sell_extras(acc, d, p):
+    """Customer-decides price, US$ price, GST on top and a bump offer (the last three on Creator and up, like courses)."""
+    import plans
+    simple = p["type"] in ("file", "locked")
+    mode = "pwyw" if d.get("price_mode") == "pwyw" and simple else "fixed"
+    if not plans.has(acc, "sell_extras"):
+        d = {**d, "intl": {}, "gst": {}, "bump": {}}
+    it = d.get("intl") or {}
+    intl = {"enabled": bool(it.get("enabled")) and simple and mode == "fixed", "usd": _int(it.get("usd"), 0, 5000, 0)}
+    if intl["enabled"] and intl["usd"] < 1:
+        raise ShopError("Other currencies: enter a US$ price of at least $1.")
+    g = d.get("gst") or {}
+    gstin = re.sub(r"[^0-9A-Z]", "", str(g.get("gstin", "")).upper())[:15]
+    if gstin and not re.fullmatch(GSTIN_RE, gstin):
+        raise ShopError("That GSTIN doesn't look right (15 characters, like 07ABCDE1234F1Z5).")
+    gst = {"enabled": bool(g.get("enabled")), "pct": _int(g.get("pct"), 1, 28, 18), "gstin": gstin, "name": _s(g.get("name"), 100)}
+    b = d.get("bump") or {}
+    bump = {"enabled": bool(b.get("enabled")), "id": _s(b.get("id"), 20), "price": _int(b.get("price"), 0, 100000, 0),
+            "title": _s(b.get("title"), 100), "desc": _s(b.get("desc"), 300)}
+    if bump["enabled"]:
+        target = bump_target(acc["id"], {"id": p["id"], "bump": bump})
+        if not target:
+            raise ShopError("Bump offer: pick one of your other file or locked-content products.")
+        if bump["price"] < 1:
+            raise ShopError("Bump offer: enter its price (₹1 or more).")
+        bump["title"] = bump["title"] or target["title"]
+    return {"price_mode": mode, "intl": intl, "gst": gst, "bump": bump}
 
 
 def stock_left(p):
@@ -278,6 +348,7 @@ def save_product(acc, data):
     if data.get("remove_file"):
         p["file_id"] = p["file_name"] = ""
     p.update(_page_extras(data, cur, price))
+    p.update(_sell_extras(acc, data, p))
     if kind == "file" and not p["file_id"] and not p["link"]:
         raise ShopError("Upload the file buyers get, or add a link to it.")
     if kind == "locked":
@@ -382,18 +453,22 @@ def create_order(acc, prod, buyer):
             slot = 0
         if slot not in slots(acc["id"], prod):
             raise ShopError("That time was just taken. Pick another slot.")
-    amount, coupon = price_for(prod, buyer.get("coupon"))
-    s = split(acc, amount)
+    q = quote(acc["id"], prod, buyer.get("amount"), buyer.get("coupon"), buyer.get("currency") or "INR", bool(buyer.get("bump")))
+    usd = q["currency"] == "USD"
+    inr = round(q["total"] * _fx()) if usd else q["total"]  # what the sale is worth in rupees
+    s = split(acc, inr)
     receipt = "rs_" + secrets.token_hex(6)
-    order = _rzp("POST", "/v1/orders", {
-        "amount": amount * 100, "currency": "INR", "receipt": receipt,
-        "notes": {"kind": "shop", "account": acc["id"], "product": prod["id"]},
-        "transfers": [{"account": payout(owner)["account_id"], "amount": int(round(s["creator"] * 100)), "currency": "INR",
-                       "notes": {"product": prod["title"][:60], "buyer": email[:60]},
-                       "linked_account_notes": ["product"], "on_hold": 0}]})
-    rec = {"id": order["id"], "acc": acc["id"], "product": prod["id"], "title": prod["title"], "price": amount,
-           "creator_gets": s["creator"], "fee": s["fee"], "email": email, "name": name, "phone": phone, "coupon": coupon, "type": kind,
-           "status": "created", "created": int(time.time())}
+    body = {"amount": q["total"] * 100, "currency": q["currency"], "receipt": receipt,
+            "notes": {"kind": "shop", "account": acc["id"], "product": prod["id"]}}
+    if not usd:  # Route transfers are in rupees: dollar payments are transferred once captured (transfer_payment)
+        body["transfers"] = [{"account": payout(owner)["account_id"], "amount": int(round(s["creator"] * 100)), "currency": "INR",
+                              "notes": {"product": prod["title"][:60], "buyer": email[:60]}, "linked_account_notes": ["product"], "on_hold": 0}]
+    order = _rzp("POST", "/v1/orders", body)
+    rec = {"id": order["id"], "acc": acc["id"], "product": prod["id"], "title": prod["title"], "price": inr - q["bump"],
+           "creator_gets": s["creator"], "fee": s["fee"], "email": email, "name": name, "phone": phone, "coupon": q["coupon"], "type": kind,
+           "status": "created", "created": int(time.time()), "currency": q["currency"], "amount_minor": q["total"] * 100, "quote": q}
+    if q["bump"]:
+        rec["bump"] = {**bump_target(acc["id"], prod), "price": q["bump"]}
     if kind == "event":
         rec.update(when=prod["start"], minutes=prod.get("minutes", 60))
     if slot:
@@ -401,7 +476,7 @@ def create_order(acc, prod, buyer):
         store.redis("SET", f"s:slothold:{prod['id']}:{slot}", order["id"], "EX", 900)  # held 15 min while they pay
     store.set_json(f"s:shoporder:{order['id']}", rec)
     track_cart(acc["id"], order["id"])
-    return {"key": _env("RAZORPAY_KEY_ID"), "order_id": order["id"], "amount": amount * 100, "currency": "INR",
+    return {"key": _env("RAZORPAY_KEY_ID"), "order_id": order["id"], "amount": q["total"] * 100, "currency": q["currency"],
             "name": prod["title"], "email": email, "phone": phone}
 
 
@@ -550,7 +625,8 @@ def fulfil(order_id, payment_id, paid_amount=None):
     sales = store.account_key(o["acc"], "shopsales")
     store.redis("LPUSH", sales, json.dumps({**{k: o[k] for k in ("id", "title", "price", "creator_gets", "email", "paid_at")},
                                             "name": o.get("name", ""), "type": o.get("type", "file"), "when": o.get("when"),
-                                            "phone": o.get("phone", ""), "coupon": o.get("coupon")}))
+                                            "phone": o.get("phone", ""), "coupon": o.get("coupon"), "currency": o.get("currency", "INR"),
+                                            "bump_of": o.get("bump_of")}))
     store.redis("LTRIM", sales, 0, 499)
     store.count(o["acc"], "sales")
     store.count(o["acc"], "revenue", o["price"])
@@ -562,7 +638,19 @@ def fulfil(order_id, payment_id, paid_amount=None):
             push.notify(acc, f"New sale 💰 ₹{o['price']:,}", o["title"], "/app/products")
     except Exception:
         pass
+    if o.get("currency") == "USD":
+        transfer_payment(o, payment_id)
     send_download_email(o, acc)
+    b = o.get("bump")
+    if b:  # the add-on ticked at checkout: its own download link and email (already paid in the main transfer)
+        try:
+            store.set_json(f"s:shoporder:{o['id']}_b", {
+                "id": o["id"] + "_b", "acc": o["acc"], "product": b["id"], "title": b["title"], "price": b["price"], "creator_gets": 0, "fee": 0,
+                "email": o["email"], "name": o.get("name", ""), "phone": o.get("phone", ""), "type": (get(o["acc"], b["id"]) or {}).get("type", "file"),
+                "status": "created", "created": int(time.time()), "bump_of": o["id"]})
+            fulfil(o["id"] + "_b", payment_id)
+        except Exception as e:
+            print(f"bump delivery failed for {o['id']}: {e}")
     if o.get("type") == "booking":
         owner = users.owner_of(acc)
         if owner and owner.get("email"):

@@ -2449,7 +2449,8 @@ def api_shop():
                    products=[{**p, "url": base + p["id"], "seats_left": shop.seats_left(p), "stock_left": shop.stock_left(p),
                               "when": shop.when_text(p["start"], p.get("minutes", 0)) if p.get("type") == "event" else ""}
                              for p in shop.products(acc["id"])],
-                   sales=shop.sales(acc["id"], 50), plan_fee=plans.platform_fee(acc, 499))
+                   sales=shop.sales(acc["id"], 50), plan_fee=plans.platform_fee(acc, 499), sell_extras=plans.has(acc, "sell_extras"),
+                   sell_extras_msg=plans.upgrade_msg("sell_extras"))
 
 
 @app.post("/api/shop/products/<pid>/duplicate")
@@ -2522,6 +2523,8 @@ def product_page(username, pid):
                            desc_html=guides.blocks_html(prod.get("desc", "")), about_html=guides.blocks_html(prod.get("about", "")),
                            stock=shop.stock_left(prod) if kind in ("file", "locked") else None,
                            has_coupons=any(c.get("on", True) for c in prod.get("coupons") or []),
+                           usd=shop.intl_price(prod), abroad=request.headers.get("x-vercel-ip-country", "IN").upper() not in ("IN", ""),
+                           bump=shop.bump_target(acc["id"], prod),
                            can_buy=can_buy, why=why, kind=kind, over=over,
                            when=shop.when_text(prod["start"], prod.get("minutes", 0)) if kind == "event" else "",
                            seats=shop.seats_left(prod) if kind == "event" else None,
@@ -2552,11 +2555,12 @@ def product_coupon(username, pid):
     if (store.redis("INCR", k) or 0) > 20:  # no guessing codes
         return jsonify(error="Too many tries. Wait a minute."), 429
     store.redis("EXPIRE", k, 60)
+    d = request.get_json(silent=True) or {}
     try:
-        price, code = shop.price_for(prod, (request.get_json(silent=True) or {}).get("code"))
+        q = shop.quote(acc["id"], prod, d.get("amount"), d.get("code"), d.get("currency") or "INR", bool(d.get("bump")))
     except shop.ShopError as e:
         return jsonify(error=str(e)), 400
-    return jsonify(price=price, code=code, off=prod["price"] - price)
+    return jsonify(price=q["item"], code=q["coupon"], off=q["base"] - q["item"], gst=q["gst"], bump=q["bump"], total=q["total"], currency=q["currency"])
 
 
 @app.post("/<username>/p/<pid>/order")
