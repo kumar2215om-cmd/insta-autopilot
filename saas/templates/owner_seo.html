@@ -21,7 +21,16 @@
   .stat b { display:block; font-size:24px; }
   .btn { border:0; background:#2E3BFF; color:#fff; border-radius:10px; padding:8px 14px; font:700 14px inherit; cursor:pointer; }
   .err { background:#fff1ef; border:1px solid #e5b4ad; color:#b42318; border-radius:12px; padding:10px 14px; }
-  h2 { margin-top:32px; }
+  details.fold { margin:22px 0 0; }
+  details.fold > summary { list-style:none; cursor:pointer; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; padding:6px 0; }
+  details.fold > summary::-webkit-details-marker { display:none; }
+  details.fold > summary::before { content:"▸"; font-size:16px; color:var(--blue); transition:transform .15s; display:inline-block; }
+  details.fold[open] > summary::before { transform:rotate(90deg); }
+  details.fold > summary h2 { margin:0; display:inline; font-size:20px; }
+  details.sub > summary h2 { font-size:16px; }
+  .cnt { font-size:13px; font-weight:700; background:#fffaf2; border:1px solid var(--line); border-radius:99px; padding:2px 10px; color:var(--blue); }
+  @media (prefers-reduced-motion: reduce) { details.fold > summary::before { transition:none; } }
+  form.refresh { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:8px 0 4px; }
   ol.setup li { margin:6px 0; }
 </style>
 </head>
@@ -46,7 +55,7 @@
   {% endif %}
 
   {% if r.configured %}
-  <form method="post" action="/owner/seo/refresh"><button class="btn" type="submit">Refresh now</button>
+  <form class="refresh" method="post" action="/owner/seo/refresh"><button class="btn" type="submit">Refresh now</button>
     <span class="muted small">Updates daily with the morning cron. Google's data is about 2 days behind.</span></form>
   {% endif %}
 
@@ -60,50 +69,77 @@
     <div class="stat"><span class="muted small">Top 3</span><b>{{ r.totals.top3 }}</b></div>
   </div>
 
-  <h2>Keywords we target</h2>
-  <p class="muted small">Each SEO page is written for these searches. Position = average Google position (1 = top). "Not yet" = no impressions in Google this week.</p>
+{% set ranked = r.tracked|selectattr("position")|list %}{% set waiting = r.tracked|rejectattr("position")|list %}
+  <details class="fold" id="seo-tracked" data-open><summary><h2>Keywords we target</h2><span class="cnt">{{ ranked|length }} of {{ r.tracked|length }} ranking</span></summary>
+  <p class="muted small">Each SEO page is written for these searches. Position = average Google position (1 = top).</p>
+  {% if ranked %}<div class="scroll"><table>
+    <tr><th>Keyword</th><th>Page</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th><th class="n">Clicks</th></tr>
+    {% for t in ranked %}
+    <tr><td>{{ t.keyword }}{% if t.query and not t.exact %}<br><span class="muted small">as “{{ t.query }}”</span>{% endif %}</td>
+      <td><a href="{{ t.page }}" target="_blank" rel="noopener">{{ t.page }}</a></td>
+      <td class="n">{% if t.position %}<b>{{ t.position }}</b>{% else %}<span class="muted">Not yet</span>{% endif %}</td>
+      <td class="n">{{ chg(t.change) }}</td><td class="n">{{ t.impressions }}</td><td class="n">{{ t.clicks }}</td></tr>
+    {% endfor %}
+  </table></div>{% else %}<p class="muted">None of them shows in Google yet.</p>{% endif %}
+  {% if waiting %}  <details class="fold sub" id="seo-waiting"><summary><h2>Not in Google yet</h2><span class="cnt">{{ waiting|length }}</span></summary>
+  <p class="muted small">No impressions this week. New pages usually show up in 1–3 weeks.</p>
   <div class="scroll"><table>
     <tr><th>Keyword</th><th>Page</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th><th class="n">Clicks</th></tr>
-    {% for t in r.tracked %}
+    {% for t in waiting %}
     <tr><td>{{ t.keyword }}{% if t.query and not t.exact %}<br><span class="muted small">as “{{ t.query }}”</span>{% endif %}</td>
       <td><a href="{{ t.page }}" target="_blank" rel="noopener">{{ t.page }}</a></td>
       <td class="n">{% if t.position %}<b>{{ t.position }}</b>{% else %}<span class="muted">Not yet</span>{% endif %}</td>
       <td class="n">{{ chg(t.change) }}</td><td class="n">{{ t.impressions }}</td><td class="n">{{ t.clicks }}</td></tr>
     {% endfor %}
   </table></div>
-
+  </details>
+  {% endif %}
+  </details>
   {% if r.almost %}
-  <h2>Almost on page 1 <span class="tag">position 8–20</span></h2>
+  <details class="fold" id="seo-almost" data-open><summary><h2>Almost on page 1</h2><span class="cnt">{{ r.almost|length }} · position 8–20</span></summary>
   <p class="muted small">The quickest wins: improve these pages (more detail, a better title, links from other pages) to move them into the top 10.</p>
   <div class="scroll"><table>
     <tr><th>Search</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th><th class="n">Clicks</th></tr>
     {% for q in r.almost %}<tr><td>{{ q.key }}</td><td class="n">{{ q.position }}</td><td class="n">{{ chg(q.change) }}</td><td class="n">{{ q.impressions }}</td><td class="n">{{ q.clicks }}</td></tr>{% endfor %}
   </table></div>
+  </details>
   {% endif %}
 
   {% if r.movers %}
-  <h2>Biggest moves this week</h2>
+  <details class="fold" id="seo-movers"><summary><h2>Biggest moves this week</h2><span class="cnt">{{ r.movers|length }}</span></summary>
   <div class="scroll"><table>
     <tr><th>Search</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th></tr>
     {% for q in r.movers %}<tr><td>{{ q.key }}</td><td class="n">{{ q.position }}</td><td class="n">{{ chg(q.change) }}</td><td class="n">{{ q.impressions }}</td></tr>{% endfor %}
   </table></div>
+  </details>
   {% endif %}
 
-  <h2>All searches we show up for</h2>
+  <details class="fold" id="seo-all"><summary><h2>All searches we show up for</h2><span class="cnt">{{ r.top|length }}</span></summary>
   <p class="muted small">Top 100 by impressions{% if r.prev %}; <span class="tag">new</span> = not in last week's data{% endif %}.</p>
   <div class="scroll"><table>
     <tr><th>Search</th><th class="n">Position</th><th class="n">Change</th><th class="n">Impr.</th><th class="n">Clicks</th></tr>
     {% for q in r.top %}<tr><td>{{ q.key }}{% if q.new %} <span class="tag">new</span>{% endif %}</td><td class="n">{{ q.position }}</td><td class="n">{{ chg(q.change) }}</td><td class="n">{{ q.impressions }}</td><td class="n">{{ q.clicks }}</td></tr>{% endfor %}
   </table></div>
 
-  <h2>Pages</h2>
+  </details>
+  <details class="fold" id="seo-pages"><summary><h2>Pages</h2><span class="cnt">{{ r.pages|length }}</span></summary>
   <div class="scroll"><table>
     <tr><th>Page</th><th class="n">Clicks</th><th class="n">Impr.</th><th class="n">Position</th><th class="n">Change</th></tr>
     {% for p in r.pages %}<tr><td><a href="{{ p.key }}" target="_blank" rel="noopener">{{ p.key|replace("https://replyinbox.in", "") or "/" }}</a></td><td class="n">{{ p.clicks }}</td><td class="n">{{ p.impressions }}</td><td class="n">{{ p.position }}</td><td class="n">{{ chg(p.change) }}</td></tr>{% endfor %}
   </table></div>
+  </details>
   {% elif r.configured %}
   <p class="muted">No data yet: press Refresh now.</p>
   {% endif %}
 </main>
+<script>
+// sections remember being opened or folded (this tab); "Keywords we target" and "Almost on page 1" start open
+document.querySelectorAll("details.fold").forEach(d => {
+  let v = null;
+  try { v = sessionStorage.getItem("seo-" + d.id); } catch (e) {}
+  d.open = v === null ? d.hasAttribute("data-open") : v === "1";
+  d.addEventListener("toggle", () => { try { sessionStorage.setItem("seo-" + d.id, d.open ? "1" : "0"); } catch (e) {} });
+});
+</script>
 </body>
 </html>
