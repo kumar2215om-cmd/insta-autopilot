@@ -62,6 +62,11 @@ class MemoryRedis:
                 stop = len(lst) if int(a[2]) == -1 else int(a[2]) + 1
                 self.data[a[0]] = lst[int(a[1]):stop]
                 return "OK"
+            if cmd == "LREM":  # count 0 only: removes every copy
+                lst = self.data.get(a[0], [])
+                keep = [x for x in lst if x != str(a[2])]
+                self.data[a[0]] = keep
+                return len(lst) - len(keep)
             if cmd == "LRANGE":
                 lst = self.data.get(a[0], [])
                 stop = len(lst) if int(a[2]) == -1 else int(a[2]) + 1

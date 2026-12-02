@@ -29,6 +29,7 @@
 </head>
 <body>
 <main class="wrap">
+  <p style="float:right"><a href="/owner/seo">Google ranks →</a></p>
   <p><b>MRR ₹{{ "{:,}".format(mrr) }}</b> ·
     {% for k, p in plans.items() if k != "starter" or by_plan[k] %}{{ p.name }} {{ by_plan[k] }}{{ " · " if not loop.last }}{% endfor %}
     <span class="muted small">(logins per plan, active plans only; paid at checkout or given by hand below with Give; plans given by hand count in MRR too)</span></p>

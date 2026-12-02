@@ -10,8 +10,8 @@
   "published": "2026-11-12"
  },
  "/compare": {
-  "hash": "b69c60152c94",
-  "modified": "2026-11-22",
+  "hash": "f170faf4a97f",
+  "modified": "2026-12-02",
   "published": "2026-11-12"
  },
  "/contact": {
@@ -99,6 +99,16 @@
   "modified": "2026-11-12",
   "published": "2026-11-12"
  },
+ "/guides/best-instagram-dm-automation-tools-india": {
+  "hash": "9e10ee464a80",
+  "modified": "2026-12-02",
+  "published": "2026-12-02"
+ },
+ "/guides/chatfuel-alternatives": {
+  "hash": "1bd7ee52f120",
+  "modified": "2026-12-02",
+  "published": "2026-12-02"
+ },
  "/guides/collect-whatsapp-numbers-from-instagram": {
   "hash": "0d6fd3e521f9",
   "modified": "2026-11-12",
@@ -123,6 +133,11 @@
   "hash": "bc2fa1dc785d",
   "modified": "2026-11-22",
   "published": "2026-11-12"
+ },
+ "/guides/how-to-cancel-manychat-subscription": {
+  "hash": "d1b89420c512",
+  "modified": "2026-12-02",
+  "published": "2026-12-02"
  },
  "/guides/how-to-collect-emails-from-instagram": {
   "hash": "722d060a1dfe",
@@ -314,6 +329,11 @@
   "modified": "2026-11-22",
   "published": "2026-11-22"
  },
+ "/guides/linkdm-alternatives": {
+  "hash": "d38e1ee6ac51",
+  "modified": "2026-12-02",
+  "published": "2026-12-02"
+ },
  "/guides/manage-instagram-automations-with-claude": {
   "hash": "e27aceabeaaf",
   "modified": "2026-11-12",
@@ -328,6 +348,11 @@
   "hash": "80712c333f42",
   "modified": "2026-12-02",
   "published": "2026-11-22"
+ },
+ "/guides/manychat-vs-linkdm": {
+  "hash": "c7fd7b63729b",
+  "modified": "2026-12-02",
+  "published": "2026-12-02"
  },
  "/guides/run-instagram-giveaway": {
   "hash": "c1b66d1644ff",
@@ -359,6 +384,11 @@
   "modified": "2026-11-12",
   "published": "2026-11-12"
  },
+ "/guides/zorcha-alternatives": {
+  "hash": "623695415e4a",
+  "modified": "2026-12-02",
+  "published": "2026-12-02"
+ },
  "/instagram-auto-dm-hindi": {
   "hash": "dc80252164db",
   "modified": "2026-12-02",
@@ -375,8 +405,8 @@
   "published": "2026-11-12"
  },
  "/instagram-dm-automation-tools": {
-  "hash": "b24a0e651add",
-  "modified": "2026-11-22",
+  "hash": "7a92b5c85e06",
+  "modified": "2026-12-02",
   "published": "2026-11-12"
  },
  "/instagram-lead-generation": {
@@ -414,10 +444,20 @@
   "modified": "2026-11-28",
   "published": "2026-11-18"
  },
+ "/vs/chatfuel": {
+  "hash": "ad755077f3a8",
+  "modified": "2026-12-02",
+  "published": "2026-12-02"
+ },
  "/vs/creatorflow": {
   "hash": "3883b5d246be",
   "modified": "2026-11-12",
   "published": "2026-11-12"
+ },
+ "/vs/influish": {
+  "hash": "1ec4cae945db",
+  "modified": "2026-12-02",
+  "published": "2026-12-02"
  },
  "/vs/inro": {
   "hash": "8b75d70608f8",

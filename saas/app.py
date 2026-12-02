@@ -17,7 +17,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from urllib.parse import urlencode
+from urllib.parse import quote as url_quote, urlencode
 
 import requests
 from flask import Flask, got_request_exception, abort, jsonify, make_response, Response, redirect, render_template, request, session, url_for
@@ -41,6 +41,7 @@ import guides
 import monitor
 import onboarding
 import funnel
+import seo_rank
 import demo
 import push
 import engine
@@ -4214,6 +4215,10 @@ def cron_refresh_tokens():
         courses.send_sequences()  # course emails N days after enrolling
     except Exception as e:
         print(f"course emails failed: {e}")
+    try:
+        seo_rank.snapshot()  # Google Search Console positions for /owner/seo (only when GSC_SERVICE_ACCOUNT is set)
+    except Exception as e:
+        print(f"seo snapshot failed: {e}")
     for ig_id in store.account_ids():  # refused comment DMs get another try once a day
         acc = store.load_account(ig_id)
         if acc and not acc.get("demo") and engine.pending_retries(acc):
@@ -4345,6 +4350,25 @@ def owner_payout():
 @app.get("/admin")
 def admin_alias():
     return redirect("/owner")
+
+
+@app.get("/owner/seo")
+def owner_seo():
+    """Where replyinbox.in ranks on Google: tracked keywords, top queries and pages, week-on-week (seo_rank.py)."""
+    if not owner_ok():
+        return ("Login required", 401, {"WWW-Authenticate": 'Basic realm="owner"'})
+    return render_template("owner_seo.html", r=seo_rank.report(), error=request.args.get("error", ""))
+
+
+@app.post("/owner/seo/refresh")
+def owner_seo_refresh():
+    if not owner_ok():
+        abort(401)
+    try:
+        seo_rank.snapshot()
+    except Exception as e:
+        return redirect("/owner/seo?error=" + url_quote(str(e)[:200]))
+    return redirect("/owner/seo")
 
 
 @app.get("/owner")
