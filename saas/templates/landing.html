@@ -205,7 +205,7 @@
   .plan.pro li::before { background-color:rgba(185,168,255,.18); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.3l2.6 2.5L13 6.5' fill='none' stroke='%23B9A8FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .plan li.big { font-weight:600; }
   .plan .btn { margin-top:auto; width:100%; position:relative; }
-  .plans.four { grid-template-columns:repeat(4, 1fr); max-width:1200px; margin-top:40px; }
+  .plans.four { grid-template-columns:repeat(3, 1fr); max-width:1080px; margin-top:40px; }
   .plans.four .plan { padding:26px; }
   .plans.four .price { font-size:44px; }
   .plan .yr { font:500 12.5px var(--mono); color:var(--violet); margin:-2px 0 6px; }
@@ -272,7 +272,6 @@
     .strip .wrap { grid-template-columns:repeat(2, 1fr); } .strip div:nth-child(3) { border-left:0; } .strip div:nth-child(n+3) { border-top:1px solid var(--line); }
     footer .wrap { grid-template-columns:1fr 1fr; }
   }
-  @media (max-width: 1100px) { .plans.four { grid-template-columns:repeat(2, 1fr); max-width:900px; } }
   @media (max-width: 720px) {
     .nav .links, .nav .right .login { display:none; }
     section.block { padding:80px 0; }
@@ -592,23 +591,15 @@
           <li>Link in bio, Leads, reel report, giveaway</li><li>Sell products and courses (5% + GST per sale)</li><li>25 AI replies to try the AI agent</li></ul>
         <a class="btn line" href="/signin">Start free</a>
       </div>
-      <div class="plan">
-        <div class="name">Starter</div>
-        <div class="price" data-inr-m="₹149" data-inr-y="₹125" data-usd-m="$5" data-usd-y="$4">₹149 <small>/ month</small></div>
-        <div class="yr" hidden>Billed <span data-inr="₹1,499" data-usd="$48">₹1,499</span> a year</div>
-        <p class="sub">Grow your list, not just your DMs.</p>
-        <ul><li class="big">3,000 DMs every month</li><li class="big">Follow to unlock</li><li>Email and WhatsApp capture</li><li>Story reply and mention automations</li>
-          <li>Abandoned-cart reminders, CSV export</li><li>Brand colour and SEO on your page</li></ul>
-        <a class="btn line" href="{{ '/signin?next=/app/billing' if billing_live else '/signin' }}">{{ 'Get Starter' if billing_live else 'Start free' }}</a>
-      </div>
       <div class="plan pro">
         <div class="name">Creator <em>MOST POPULAR</em></div>
         <div class="price" data-inr-m="₹199" data-inr-y="₹167" data-usd-m="$9" data-usd-y="$7">₹199 <small>/ month</small></div>
         <div class="yr" hidden>Billed <span data-inr="₹1,999" data-usd="$84">₹1,999</span> a year</div>
         <p class="sub">For creators who sell from Instagram.</p>
         <p class="ai">🤖 300 AI replies included every month</p>
-        <ul><li class="big">No monthly DM limit*</li><li class="big">Lead Qualifier agent</li><li>Everything in Starter</li>
-          <li>Courses: US$ price, GST, bump offers</li><li>Automatic course emails</li><li>1 team member</li></ul>
+        <ul><li class="big">No monthly DM limit*</li><li class="big">Follow to unlock</li><li>Email and WhatsApp capture</li>
+          <li>Story reply and mention automations</li><li>Lead Qualifier agent, cart reminders, CSV export</li>
+          <li>Courses: US$ price, GST, bump offers, course emails</li><li>Brand colour and SEO on your page, 1 team member</li></ul>
         <a class="btn primary" href="{{ '/signin?next=/app/billing' if billing_live else '/signin' }}">{{ 'Get Creator' if billing_live else 'Start free' }}</a>
       </div>
       <div class="plan">
@@ -627,28 +618,28 @@
       <a href="{{ '/signin?next=/app/billing' if billing_live else '/signin' }}">Get Agency →</a></p>
     <div class="compare wide">
       <table aria-label="Compare plans">
-        <thead><tr><th scope="col">Compare plans</th><th scope="col">Free</th><th scope="col">Starter</th><th scope="col">Creator</th><th scope="col">Pro</th><th scope="col">Agency</th></tr></thead>
+        <thead><tr><th scope="col">Compare plans</th><th scope="col">Free</th><th scope="col">Creator</th><th scope="col">Pro</th><th scope="col">Agency</th></tr></thead>
         <tbody>
-          <tr><td>Price per month</td><td><span data-inr="₹0" data-usd="$0">₹0</span></td><td><span data-inr="₹149" data-usd="$5">₹149</span></td><td><span data-inr="₹199" data-usd="$9">₹199</span></td><td><span data-inr="₹599" data-usd="$19">₹599</span></td><td><span data-inr="₹2,000" data-usd="$59">₹2,000</span></td></tr>
-          <tr><td>DMs per month</td><td>1,000</td><td>3,000</td><td>No limit*</td><td>No limit*</td><td>No limit*</td></tr>
-          <tr><td>Instagram accounts</td><td>1</td><td>1</td><td>1</td><td>3</td><td>10</td></tr>
-          <tr><td>AI DM replies</td><td>25 to try</td><td>25 to try</td><td>300 / month</td><td>2,000 / month</td><td>10,000 / month</td></tr>
-          <tr><td>Home AI assistant (questions a day)</td><td>2</td><td>3</td><td>10</td><td>25</td><td>60</td></tr>
-          <tr><td>Comment → DM, keyword DMs, Live, link in bio, Leads</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Follow to unlock, email and WhatsApp capture, story replies</td><td>–</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Cart reminders, CSV export, page SEO and brand colour</td><td>–</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Sell products, events, 1:1 calls and courses</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Fee per sale through {{ brand }}</td><td>5% + GST</td><td>5% + GST</td><td>5% + GST</td><td>2% + GST</td><td>2% + GST</td></tr>
-          <tr><td>Courses: US$ price, GST, bump offers, Google Analytics</td><td>–</td><td>–</td><td>✓</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Automatic course emails per month</td><td>–</td><td>–</td><td>1,000</td><td>5,000</td><td>20,000</td></tr>
-          <tr><td>Lead Qualifier agent (chats a month)</td><td>–</td><td>–</td><td>50</td><td>300</td><td>1,500</td></tr>
-          <tr><td>Brand Collab agent (brand DMs a month)</td><td>–</td><td>–</td><td>–</td><td>100</td><td>500</td></tr>
-          <tr><td>Course video upload</td><td>–</td><td>–</td><td>–</td><td>10 GB</td><td>50 GB</td></tr>
-          <tr><td>Connect Claude (MCP)</td><td>–</td><td>–</td><td>–</td><td>✓</td><td>✓ all accounts in one link</td></tr>
-          <tr><td>Remove "Made with {{ brand }}"</td><td>–</td><td>–</td><td>–</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Team members</td><td>–</td><td>–</td><td>1</td><td>2</td><td>5</td></tr>
-          <tr><td>Extra Instagram account</td><td>–</td><td>–</td><td><span data-inr="₹149" data-usd="$5">₹149</span> / month</td><td><span data-inr="₹149" data-usd="$5">₹149</span> / month</td><td>–</td></tr>
-          <tr><td>Support</td><td>Email</td><td>Email</td><td>Email</td><td>Priority, WhatsApp</td><td>Priority, WhatsApp</td></tr>
+          <tr><td>Price per month</td><td><span data-inr="₹0" data-usd="$0">₹0</span></td><td><span data-inr="₹199" data-usd="$9">₹199</span></td><td><span data-inr="₹599" data-usd="$19">₹599</span></td><td><span data-inr="₹2,000" data-usd="$59">₹2,000</span></td></tr>
+          <tr><td>DMs per month</td><td>1,000</td><td>No limit*</td><td>No limit*</td><td>No limit*</td></tr>
+          <tr><td>Instagram accounts</td><td>1</td><td>1</td><td>3</td><td>10</td></tr>
+          <tr><td>AI DM replies</td><td>25 to try</td><td>300 / month</td><td>2,000 / month</td><td>10,000 / month</td></tr>
+          <tr><td>Home AI assistant (questions a day)</td><td>2</td><td>10</td><td>25</td><td>60</td></tr>
+          <tr><td>Comment → DM, keyword DMs, Live, link in bio, Leads</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Follow to unlock, email and WhatsApp capture, story replies</td><td>–</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Cart reminders, CSV export, page SEO and brand colour</td><td>–</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Sell products, events, 1:1 calls and courses</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Fee per sale through {{ brand }}</td><td>5% + GST</td><td>5% + GST</td><td>2% + GST</td><td>2% + GST</td></tr>
+          <tr><td>Courses: US$ price, GST, bump offers, Google Analytics</td><td>–</td><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Automatic course emails per month</td><td>–</td><td>1,000</td><td>5,000</td><td>20,000</td></tr>
+          <tr><td>Lead Qualifier agent (chats a month)</td><td>–</td><td>50</td><td>300</td><td>1,500</td></tr>
+          <tr><td>Brand Collab agent (brand DMs a month)</td><td>–</td><td>–</td><td>100</td><td>500</td></tr>
+          <tr><td>Course video upload</td><td>–</td><td>–</td><td>10 GB</td><td>50 GB</td></tr>
+          <tr><td>Connect Claude (MCP)</td><td>–</td><td>–</td><td>✓</td><td>✓ all accounts in one link</td></tr>
+          <tr><td>Remove "Made with {{ brand }}"</td><td>–</td><td>–</td><td>✓</td><td>✓</td></tr>
+          <tr><td>Team members</td><td>–</td><td>1</td><td>2</td><td>5</td></tr>
+          <tr><td>Extra Instagram account</td><td>–</td><td><span data-inr="₹149" data-usd="$5">₹149</span> / month</td><td><span data-inr="₹149" data-usd="$5">₹149</span> / month</td><td>–</td></tr>
+          <tr><td>Support</td><td>Email</td><td>Email</td><td>Priority, WhatsApp</td><td>Priority, WhatsApp</td></tr>
         </tbody>
       </table>
     </div>

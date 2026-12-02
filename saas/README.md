@@ -276,7 +276,7 @@ email, WhatsApp, primary DM with an optional link button, follow-up, more option
   month), and login renewal failing in the daily cron.
 
 ## Plan billing with Razorpay (`billing.py`, `/app/billing`)
-- **Prepaid** monthly or yearly plans (Starter, Creator, Pro, Agency), paid in ₹ with Razorpay Checkout (UPI, cards, netbanking,
+- **Prepaid** monthly or yearly plans (Creator, Pro, Agency; Starter retired Dec 2026), paid in ₹ with Razorpay Checkout (UPI, cards, netbanking,
   wallets). No auto-renew yet: a banner (and the plan page) reminds the owner 3 days before the end; when the period ends the
   login falls back to Free (`plans.plan_of` checks `plan_until`). Plans set by hand on `/owner` have no end date.
 - The **plan belongs to the login** and is copied, with its end date, onto every Instagram account under it.
@@ -378,19 +378,19 @@ Link in bio → "Signup form" (`page["signup"]`: enabled, ask email / phone / bo
 The public page posts to `/<username>/join`: validated with `engine.parse_email` / `parse_phone`, a hidden honeypot field
 drops bots, one signup per minute per IP, saved with `store.touch_contact(..., source="bio_page")`, counter `page_signups`.
 
-## Referrals
-Invite link `/r/<username>` (or `/?ref=<username>`) remembers the referrer in the session; the landing page then says who
-invited them. When a **new** account is created at login (`reward_referral`), both accounts get 30 days of Pro
-(`acc["pro_until"]`, stacked; the referrer earns at most 12 free months). `store.is_pro(acc)` = `plan == "pro"` or
-`pro_until` in the future; it drives the DM and AI limits. Settings → "Invite creators" shows the link, a WhatsApp share and
-who joined (`GET /api/referrals`).
+## Referrals (`referrals.py`)
+Invite link `/r/<username>` (or `/?ref=<username>`) is remembered in a 60-day `ri_ref` cookie and saved on the login.
+Every 10 new creators who connect Instagram = 1 free month of Creator (`user["bonus_until"]`, no money). A referrer on a
+paid plan gets the month queued after `plan_until`. Commission: 20% of every **yearly** plan a referred creator buys
+(`COMMISSION_PERIODS`); monthly plans earn nothing. Payout by UPI from ₹500, marked paid on `/owner`.
+Old referral months (`pro_until`) still count as Pro.
 
 ## Plans and revenue model (`plans.py`)
 All plan numbers live in `plans.py`; `store.is_pro`, `engine.monthly_limit` and `ai_agent.allowance` read them.
 | Plan | ₹/month (yearly) | DMs/month | AI replies | Accounts | Fee on sales through ReplyInbox |
 |---|---|---|---|---|---|
 | free | 0 | 1,000 | 25 once | 1 | 5% + 18% GST, all-in |
-| starter (decoy) | 149 (1,499) | 3,000 | 25 once | 1 | 2% + GST + gateway charges |
+| starter (retired Dec 2026, existing holders only) | 149 (1,499) | 3,000 | 25 once | 1 | 2% + GST + gateway charges |
 | creator | 199 (1,999) | no limit | 300/month | 1 | 2% + GST + gateway charges |
 | pro | 499 (4,999) | no limit | 2,000/month | 3 | 2% + GST + gateway charges |
 | agency | 1,499 (14,999) | no limit | 10,000/month | 10 | 2% + GST + gateway charges |
@@ -398,7 +398,7 @@ All plan numbers live in `plans.py`; `store.is_pro`, `engine.monthly_limit` and 
   the gateway's charge through at cost, `GATEWAY_FEE_PCT` = 2 by default, or the real fee per payment) on payments collected
   through ReplyInbox (UPI/card in DM, once Razorpay is connected). Sales on the creator's own payment pages (Sales page
   tracking links) carry no fee. **The fee is not shown on the landing page** (owner's decision).
-- **US$ prices** (`plans.USD`): Starter $5 ($48/yr), Creator $9 ($84/yr), Pro $19 ($180/yr), Agency $49 ($468/yr); extra
+- **US$ prices** (`plans.USD`): Creator $9 ($84/yr), Pro $19 ($180/yr), Agency $49 ($468/yr); extra
   account $5, AI top-up $2 per 1,000. The pricing page shows ₹ when the visitor's time zone is India, else $; the ₹/$ switch
   remembers the choice (localStorage).
 - **Add-ons** (`plans.py`): extra AI replies ₹99 per 1,000; one more Instagram account on Creator or Pro ₹149/month

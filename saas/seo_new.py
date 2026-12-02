@@ -72,8 +72,8 @@ INDUSTRY = {
     "faq": [
         ("Does DM automation work for service businesses?", "Yes: real estate, salons, coaches, tutors and travel agencies use it to qualify "
          "enquiries before a call, with a menu to sort people and WhatsApp capture for serious leads."),
-        ("Which plan do most niches need?", "Starter (₹149) for follow to unlock and lead capture; Creator (₹199) adds no DM cap, 300 AI "
-         "replies and the Lead Qualifier agent."),
+        ("Which plan do most niches need?", "Creator (₹199): follow to unlock, lead capture, no DM cap, 300 AI "
+         "replies and the Lead Qualifier agent in one plan."),
         ("Will the AI answer questions I'm not allowed to answer?", "Only if you let it. It answers from your FAQ and products, and you list "
          "the topics it must hand over, such as medical, investment or legal questions."),
         ("Can I send leads to my CRM or Google Sheets?", "Yes, on every plan, through a webhook in Settings → Integrations (Google Sheets, Zapier, Make or Pabbly)."),
@@ -128,10 +128,10 @@ FREE = {
          "{brand} warns you when you've used 80%.</p>"),
         ("When to upgrade, and to what",
          "<div class=\"scroll\"><table><thead><tr><th>You want…</th><th>Plan</th></tr></thead><tbody>"
-         "<tr><td>Only followers get the freebie (follow to unlock)</td><td>Starter ₹149</td></tr>"
-         "<tr><td>Collect emails or WhatsApp numbers in the DM</td><td>Starter ₹149</td></tr>"
-         "<tr><td>Story reply and mention automations</td><td>Starter ₹149</td></tr>"
-         "<tr><td>More than 3,000 DMs, AI replies every month</td><td>Creator ₹199</td></tr>"
+         "<tr><td>Only followers get the freebie (follow to unlock)</td><td>Creator ₹199</td></tr>"
+         "<tr><td>Collect emails or WhatsApp numbers in the DM</td><td>Creator ₹199</td></tr>"
+         "<tr><td>Story reply and mention automations</td><td>Creator ₹199</td></tr>"
+         "<tr><td>More than 1,000 DMs, AI replies every month</td><td>Creator ₹199</td></tr>"
          "<tr><td>Several Instagram accounts, Claude</td><td>Pro ₹599 / Agency ₹2,000</td></tr>"
          "</tbody></table></div><p>All plans: <a href=\"/pricing\">{brand} pricing</a>.</p>"),
         ("Free tools to avoid",
@@ -147,7 +147,7 @@ FREE = {
         ("Does Instagram itself offer free auto DMs?", "Instagram and Meta Business Suite have basic automated replies for messages. For comment-to-DM "
          "with keywords, follow gates and lead capture, creators use a tool on the official API."),
         ("What happens when I hit 1,000 DMs?", "New DMs pause until the next month, or you can upgrade any time. Your automations and data stay."),
-        ("Is the follow gate free?", "Follow to unlock is on Starter (₹149 a month) and above."),
+        ("Is the follow gate free?", "Follow to unlock is on Creator (₹199 a month) and above."),
     ],
 }
 
@@ -156,7 +156,7 @@ MANYCHAT_INR = {
     "description": "What ManyChat costs in rupees for Indian Instagram creators, how its contact-based pricing grows, and cheaper flat-price alternatives.",
     "answer": "ManyChat's Pro plan starts at about $17 a month (checked November 2026), roughly ₹1,450 at ₹85 to the dollar, before forex "
               "charges on Indian cards. The price rises with your number of active contacts, and AI features cost extra. Indian Instagram "
-              "tools are usually ₹99–₹499 a month; {brand} is ₹149, or ₹199 with no DM cap and AI replies included.",
+              "tools are usually ₹99–₹499 a month; {brand} is ₹199 with follow to unlock, no DM cap and AI replies included.",
     "sections": [
         ("ManyChat's price in rupees",
          "<div class=\"scroll\"><table><thead><tr><th></th><th>In dollars</th><th>In rupees (at ₹85 = $1)</th></tr></thead><tbody>"
@@ -178,7 +178,7 @@ MANYCHAT_INR = {
          "<li><b>AI as an add-on</b> if you want automatic answers to DMs.</li></ul>"),
         ("Flat-price alternatives in ₹",
          "<div class=\"scroll\"><table><thead><tr><th>Tool</th><th>Price a month</th><th>Notes</th></tr></thead><tbody>"
-         "<tr><td>{brand}</td><td>₹149 / ₹199</td><td>Flat; no DM cap and 300 AI replies on ₹199; UPI, GST included</td></tr>"
+         "<tr><td>{brand}</td><td>₹199</td><td>Flat; no DM cap, follow to unlock and 300 AI replies; UPI, GST included</td></tr>"
          "<tr><td>ReplyKaro</td><td>About ₹99</td><td>Basic comment-to-DM</td></tr>"
          "<tr><td>Repli</td><td>₹249</td><td>Adds WhatsApp and a CRM</td></tr>"
          "<tr><td>SuperProfile</td><td>About ₹499</td><td>Creator store with AutoDM; fee on sales</td></tr>"
@@ -211,7 +211,7 @@ MANYCHAT_INR = {
         ("How much is ManyChat per month in India?", "About $17 a month for the entry Pro tier (checked November 2026), roughly ₹1,450, plus forex "
          "charges, and more as your active contacts grow."),
         ("Can I pay ManyChat with UPI?", "ManyChat bills in dollars by card. Indian tools like {brand} accept UPI with GST included."),
-        ("Is there a cheaper ManyChat alternative in India?", "Yes. {brand} is ₹149–₹199 a month flat, ReplyKaro about ₹99, Repli ₹249."),
+        ("Is there a cheaper ManyChat alternative in India?", "Yes. {brand} is ₹199 a month flat, ReplyKaro about ₹99, Repli ₹249."),
         ("Does ManyChat charge more when a reel goes viral?", "Its price depends on active contacts, so a reel that brings thousands of new contacts can move you to a higher tier."),
     ],
 }
@@ -315,12 +315,12 @@ META = {
         ("What creators need that it doesn't cover",
          "<div class=\"scroll\"><table><thead><tr><th>Need</th><th>Meta Business Suite</th><th>{brand}</th></tr></thead><tbody>"
          "<tr><td>DM everyone who comments a keyword on a reel</td><td>Not a core feature when checked</td><td>Yes, any reel, all posts or the next post</td></tr>"
-         "<tr><td>Only send the link to followers</td><td>Not built in</td><td>Yes (Starter+)</td></tr>"
+         "<tr><td>Only send the link to followers</td><td>Not built in</td><td>Yes (Creator+)</td></tr>"
          "<tr><td>Collect emails and WhatsApp numbers into a list</td><td>Not built in</td><td>Yes, with CSV and webhook export</td></tr>"
          "<tr><td>Follow-up offer hours later</td><td>Not built in</td><td>Yes</td></tr>"
          "<tr><td>AI answers from your FAQ in any language</td><td>FAQ answers to set questions</td><td>Yes, free-text questions, with hand-off</td></tr>"
          "<tr><td>Which reel brought followers and sales</td><td>Not built in</td><td>Yes, reel report and sales tracking</td></tr>"
-         "<tr><td>Price</td><td>Free</td><td>Free for 1,000 DMs; from ₹149</td></tr>"
+         "<tr><td>Price</td><td>Free</td><td>Free for 1,000 DMs; from ₹199</td></tr>"
          "</tbody></table></div>"),
         ("Can you use both?",
          "<p>Yes. Both connect to Instagram through Meta's official systems. Many creators keep Meta Business Suite for ads and the shared inbox, "

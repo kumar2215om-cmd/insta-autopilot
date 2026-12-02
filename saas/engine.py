@@ -156,7 +156,7 @@ def monthly_limit(acc):
     plan = plans.plan(acc)
     if plan["id"] == "free":
         return FREE_MONTHLY_DMS if "FREE_MONTHLY_DMS" in os.environ else plan["monthly_dms"]
-    if plan["monthly_dms"]:  # Starter
+    if plan["monthly_dms"]:  # the retired Starter plan
         return plan["monthly_dms"]
     return PRO_MONTHLY_DMS
 
@@ -1202,7 +1202,7 @@ def pending_key(acc, igsid):
 def ask_next(acc, ig, igsid, key, rule, media_id, username, after=None):
     """Asks for the next detail the rule wants and the person hasn't given yet. False when nothing is left to ask."""
     if not plans.has(acc, "capture"):
-        return False  # email / WhatsApp capture is on Starter and up: the link goes out straight away
+        return False  # email / WhatsApp capture is on Creator and up: the link goes out straight away
     contact = store.get_contact(acc["id"], username, igsid) or {}
     for field in FIELDS[FIELDS.index(after) + 1 if after else 0:]:
         if rule.get(f"ask_{field}") and not contact.get(field):

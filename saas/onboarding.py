@@ -76,7 +76,7 @@ STEPS = [
      "Only send the link to people who follow you.",
      "<p>Hi {name},</p><p>A reel reaches lots of people who don't follow you. Most watch and scroll away.</p>"
      "<p><b>Follow to unlock</b> fixes that: people comment your keyword, and the link reaches them only after they "
-     "follow you. They already want the thing, so following takes them one second. (It's on Starter, ₹149 a month; "
+     "follow you. They already want the thing, so following takes them one second. (It's on Creator, ₹199 a month; "
      "comment-to-DM itself is free.)</p>"
      "<p>ReplyInbox also shows you, per reel, how many people commented, got the DM, opened the link and followed, "
      "so you know which content actually grows you.</p>{button}<p>Om</p>"),

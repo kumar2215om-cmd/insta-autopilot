@@ -10,8 +10,7 @@ LANG = "hi-Latn"
 
 PLANS_HI = ("<div class=\"scroll\"><table><thead><tr><th>Plan</th><th>Price / mahina</th><th>DMs / mahina</th><th>Kya milta hai</th></tr></thead><tbody>"
             "<tr><td>Free</td><td>₹0</td><td>1,000</td><td>Comment-to-DM, keyword DMs, Live comments, link in bio, 25 AI replies try karne ke liye</td></tr>"
-            "<tr><td>Starter</td><td>₹149</td><td>3,000</td><td>Follow to unlock, email aur WhatsApp number lena, story replies</td></tr>"
-            "<tr><td>Creator</td><td>₹199</td><td>Koi monthly limit nahi*</td><td>300 AI replies, Lead Qualifier agent, course extras</td></tr>"
+            "<tr><td>Creator</td><td>₹199</td><td>Koi monthly limit nahi*</td><td>Follow to unlock, email aur WhatsApp number lena, story replies, 300 AI replies, Lead Qualifier agent, course extras</td></tr>"
             "<tr><td>Pro</td><td>₹599</td><td>Koi monthly limit nahi*</td><td>3 accounts, 2,000 AI replies, Claude (MCP), sale par sirf 2%</td></tr>"
             "<tr><td>Agency</td><td>₹2,000</td><td>Koi monthly limit nahi*</td><td>10 accounts, 10,000 AI replies</td></tr>"
             "</tbody></table></div><p class=\"note\">* Fair use. Instagram ki apni limits phir bhi lagti hain. GST price mein included hai. "
@@ -158,7 +157,7 @@ HINGLISH_GUIDES = {
              "<ul><li><b>3 tak link buttons</b>: freebie, course aur WhatsApp group, sab alag button par.</li>"
              "<li><b>Choice menu</b>: 3 options, har option ka alag message (\"Free guide / Course details / Call book karo\").</li>"
              "<li><b>Opening message</b> ek button ke saath, jisse chat khulti hai aur follow check ho sakta hai.</li>"
-             "<li><b>Email ya WhatsApp number</b> link se pehle (Starter plan se).</li>"
+             "<li><b>Email ya WhatsApp number</b> link se pehle (Creator plan se).</li>"
              "<li><b>Follow-up</b> 1 se 20 ghante baad, apne paid product ke saath.</li></ul>"
              + fig("wizard-primary-dm", "DM step: follow request, email aur WhatsApp number maangne ke switches",
                    "Link se pehle follow, email aur WhatsApp ke steps on kar sakte ho.", WIZ)),
@@ -224,14 +223,14 @@ HINGLISH_GUIDES = {
              "bhi dikhte hain.</p>"
              + fig("reel-report", "Reel report: follows per 1K views aur Followed to unlock numbers",
                    "Kaunsi reel se kitne followers aaye.")),
-            ("Plan", "<p>Follow to unlock <b>Starter (₹149 / mahina)</b> aur usse upar ke plans mein hai.</p>" + PLANS_HI),
+            ("Plan", "<p>Follow to unlock <b>Creator (₹199 / mahina)</b> aur usse upar ke plans mein hai.</p>" + PLANS_HI),
         ],
         "faq": [
             ("Kya follow to unlock Instagram ke rules ke against hai?", "Nahi, official API par normal DM aur buttons se chalta hai. Bas jo promise "
              "karo, woh do."),
             ("Link milne ke baad log unfollow kar denge?", "Kuch log karte hain, lekin zyada log aapke content ki wajah se rukte hain. Reel report "
              "mein har reel se jeete follows dikhte hain."),
-            ("Kya story reply par bhi follow gate laga sakte hain?", "Haan, Starter plan se story reply automation mein bhi."),
+            ("Kya story reply par bhi follow gate laga sakte hain?", "Haan, Creator plan se story reply automation mein bhi."),
             ("Kitne followers expect karein?", "Niche aur offer par depend karta hai. Clear freebie aur keyword wali reels mein follow gate ka asar sabse zyada dikhta hai."),
         ],
     },
@@ -284,7 +283,7 @@ HINGLISH_GUIDES.update({
              "<p>Sirf wahi bhejo jiska wada kiya tha, aur email tool mein unsubscribe link rakho.</p>"),
         ],
         "faq": [
-            ("Email capture kis plan mein hai?", "Starter (₹149 / mahina) aur usse upar."),
+            ("Email capture kis plan mein hai?", "Creator (₹199 / mahina) aur usse upar."),
             ("Kya Google Sheets mein ja sakti hain leads?", "Haan, webhook se (Settings → Integrations), 2 minute ki Google Apps Script recipe ke saath, ya Zapier/Make se."),
             ("Kya WhatsApp number bhi le sakte hain?", "Haan, email se pehle ya baad mein, same tarike se."),
             ("Galat email aaye toh?", "{brand} format check karke dobara poochta hai. Skip allowed ho toh bina email ke bhi freebie mil jaata hai."),
@@ -297,7 +296,7 @@ HINGLISH_GUIDES.update({
         "description": "Bina paise ke Instagram auto DM kaise chalayein: free plan mein kya milta hai, 1,000 DMs kaafi hain ya nahi, aur kab upgrade karein.",
         "answer": "Haan, Instagram DM automation free mein ho sakta hai. {brand} ke free plan mein har mahine 1,000 DMs, har reel aur post "
                   "par comment-to-DM, keyword DMs aur Live comments milte hain, bina card ke aur bina trial khatam hone ke. Follow to unlock, "
-                  "email capture aur story replies ke liye ₹149 ka Starter plan chahiye.",
+                  "email capture aur story replies ke liye ₹199 ka Creator plan chahiye.",
         "sections": [
             ("Free plan mein kya milta hai",
              "<ul><li><b>1,000 DMs har mahine</b>, hamesha ke liye free, card nahi chahiye.</li>"
@@ -328,9 +327,9 @@ HINGLISH_GUIDES.update({
              "<p>English mein poora comparison: <a href=\"/guides/free-instagram-auto-dm\">free Instagram auto DM</a>.</p>"),
             ("Kab upgrade karein",
              "<div class=\"scroll\"><table><thead><tr><th>Aapko chahiye…</th><th>Plan</th></tr></thead><tbody>"
-             "<tr><td>Link sirf followers ko (follow to unlock)</td><td>Starter ₹149</td></tr>"
-             "<tr><td>DM mein email ya WhatsApp number lena</td><td>Starter ₹149</td></tr>"
-             "<tr><td>Story reply aur mention automation</td><td>Starter ₹149</td></tr>"
+             "<tr><td>Link sirf followers ko (follow to unlock)</td><td>Creator ₹199</td></tr>"
+             "<tr><td>DM mein email ya WhatsApp number lena</td><td>Creator ₹199</td></tr>"
+             "<tr><td>Story reply aur mention automation</td><td>Creator ₹199</td></tr>"
              "<tr><td>3,000 se zyada DMs, har mahine AI replies</td><td>Creator ₹199</td></tr>"
              "<tr><td>Kai Instagram accounts</td><td>Pro ₹599 / Agency ₹2,000</td></tr>"
              "</tbody></table></div>"),
@@ -343,7 +342,7 @@ HINGLISH_GUIDES.update({
             ("Kya sach mein hamesha free hai?", "Haan, free plan ka koi trial period nahi hai: har mahine 1,000 DMs, bina card ke."),
             ("Free plan mein AI hai?", "25 AI replies try karne ke liye. Creator plan (₹199) mein har mahine 300."),
             ("UPI se pay kar sakte hain?", "Haan, upgrade karte waqt UPI ya card, GST price mein included."),
-            ("Free plan mein follow gate hai?", "Nahi, follow to unlock Starter (₹149) se shuru hota hai."),
+            ("Free plan mein follow gate hai?", "Nahi, follow to unlock Creator (₹199) se shuru hota hai."),
         ],
     },
 
@@ -353,7 +352,7 @@ HINGLISH_GUIDES.update({
         "description": "Story reply aur story mention par automatic DM kaise bhejein: keyword, follow gate, thank you message aur story ideas.",
         "answer": "Story reply ka automatic jawab dene ke liye {brand} mein \"Replies to your story\" automation banao: har reply par ya sirf "
                   "keyword (jaise LINK) wale reply par DM bhejo, link button ke saath. Story mention par apne aap thank you ya discount code "
-                  "bhi bhej sakte ho. Ye Starter plan (₹149) se milta hai.",
+                  "bhi bhej sakte ho. Ye Creator plan (₹199) se milta hai.",
         "sections": [
             ("Do tarah ke story automation",
              "<ul><li><b>Story reply</b>: koi aapki story ka reply kare, use DM milta hai. Har reply par, ya sirf keyword wale reply par.</li>"
@@ -386,10 +385,10 @@ HINGLISH_GUIDES.update({
              "<ul><li>Keyword mode hai aur reply mein keyword nahi tha: any reply chuno ya keyword ke variants add karo.</li>"
              "<li>Us insaan ko is story par DM pehle hi ja chuka hai.</li>"
              "<li>Automation off hai ya schedule ke bahar hai.</li>"
-             "<li>Free plan hai: story automation ke liye Starter chahiye; free mein keyword DM automation use karo.</li></ul>"),
+             "<li>Free plan hai: story automation ke liye Creator chahiye; free mein keyword DM automation use karo.</li></ul>"),
         ],
         "faq": [
-            ("Story automation kis plan mein hai?", "Starter (₹149 / mahina) aur upar, story reply aur mention dono."),
+            ("Story automation kis plan mein hai?", "Creator (₹199 / mahina) aur upar, story reply aur mention dono."),
             ("Free mein story reply ka jawab de sakte hain?", "Keyword wale story replies ko keyword DM automation free plan mein bhi jawab deta hai, aur baaki ko AI (25 replies try)."),
             ("Emoji reaction par bhi DM jaayega?", "Nahi, sirf likhe hue replies par."),
             ("Kya AI story replies ka jawab de sakta hai?", "Haan, jo reply kisi automation se match nahi hota, woh AI agent ke paas jaata hai."),
@@ -436,7 +435,7 @@ HINGLISH_GUIDES.update({
              "jaata hai jitna jawab ke liye chahiye: aapka FAQ aur us chat ke recent messages.</p>"),
             ("Kitne AI replies milte hain",
              "<div class=\"scroll\"><table><thead><tr><th>Plan</th><th>AI replies</th></tr></thead><tbody>"
-             "<tr><td>Free / Starter</td><td>25 try karne ke liye</td></tr><tr><td>Creator ₹199</td><td>300 / mahina</td></tr>"
+             "<tr><td>Free</td><td>25 try karne ke liye</td></tr><tr><td>Creator ₹199</td><td>300 / mahina</td></tr>"
              "<tr><td>Pro ₹599</td><td>2,000 / mahina</td></tr><tr><td>Agency ₹2,000</td><td>10,000 / mahina</td></tr>"
              "</tbody></table></div><p>Aur chahiye toh kisi bhi paid plan par 1,000 AI replies ₹99 mein. Ek reply ek hi gina jaata hai, chahe "
              "kitna bhi lamba ho.</p>"),
@@ -445,7 +444,7 @@ HINGLISH_GUIDES.update({
             ("Kya AI Hinglish samajhta hai?", "Haan, Roman script wali Hinglish bhi, aur usi style mein jawab deta hai."),
             ("Kya AI galat price bata sakta hai?", "Nahi, woh sirf aapke FAQ aur products se jawab deta hai. Pata na ho toh aapko bhej deta hai."),
             ("Keyword DM ka jawab bhi AI dega?", "Nahi, keyword automations pehle chalte hain; AI baaki DMs ka jawab deta hai."),
-            ("AI free hai?", "Free aur Starter mein 25 replies try karne ke liye; Creator (₹199) mein har mahine 300."),
+            ("AI free hai?", "Free mein 25 replies try karne ke liye; Creator (₹199) mein har mahine 300."),
         ],
     },
 
@@ -474,7 +473,7 @@ HINGLISH_GUIDES.update({
              "</tbody></table></div>"),
             ("Payment kaise lein",
              "<p><b>Option 1: {brand} ka store aur courses.</b> Product ya course banao, buyer UPI ya card se pay karta hai, file ya access "
-             "turant milta hai, aur paisa aapke bank account mein (Payments mein ek baar bank account add karna hota hai). Fee: Free, Starter "
+             "turant milta hai, aur paisa aapke bank account mein (Payments mein ek baar bank account add karna hota hai). Fee: Free "
              "aur Creator par 5% + GST har sale, Pro aur Agency par 2% + GST.</p>"
              "<p><b>Option 2: apna payment page.</b> Razorpay, Instamojo, Gumroad ya SuperProfile ka link DM button mein lagao. {brand} us "
              "sale par koi fee nahi leta, aur click tracking se pata chalta hai kaunsi reel se log aaye.</p>"),
@@ -574,7 +573,7 @@ HINGLISH_PILLAR = {
          "<tr><td>Safe hai?</td><td>Official API wala tool, password nahi, sirf maangne walon ko DM</td></tr>"
          "<tr><td>Kitna time?</td><td>Pehli baar 5–10 minute</td></tr>"
          "<tr><td>Hindi mein AI reply?</td><td>Haan, Hindi, Hinglish aur kisi bhi bhasha mein</td></tr>"
-         "<tr><td>Follow gate kis plan mein?</td><td>Starter ₹149 se</td></tr>"
+         "<tr><td>Follow gate kis plan mein?</td><td>Creator ₹199 se</td></tr>"
          "</tbody></table></div>"
          "<p>English mein aur detail chahiye? <a href=\"/instagram-dm-automation\">Instagram DM automation: the complete guide</a>.</p>"),
     ],

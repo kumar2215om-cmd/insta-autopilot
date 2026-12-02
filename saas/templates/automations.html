@@ -509,10 +509,10 @@ function drawWizard() {
         <details ${R.opening_dm_b ? "open" : ""}><summary class="small"><b>A/B test this message</b></summary>
           <textarea rows="2" data-f="opening_dm_b" maxlength="640" placeholder="Version B: half your audience gets this one" style="margin-top:8px" aria-label="Version B">${esc(R.opening_dm_b || "")}</textarea>${abBox(wiz.origKey)}</details>` : ""}</div>`;
     h += `<p class="lbl" style="margin:4px 0 -4px">Before the primary DM, send them…</p>`;
-    const gateTag = `<span class="chip" style="margin-left:6px">${ME.locksOn ? "Starter and up" : "paid plans · free in beta"}</span>`;
+    const gateTag = `<span class="chip" style="margin-left:6px">${ME.locksOn ? "Creator and up" : "paid plans · free in beta"}</span>`;
     h += `<div class="blk"><div class="hd"><b>A DM asking to follow you${gateTag}</b>${ME.followGate ? toggle("require_follow", R.require_follow)
         : `<a class="btn sm" href="/#pricing">Upgrade</a>`}</div>
-      ${!ME.followGate ? `<p class="hint" style="margin:0">Only send the link to people who follow you. Available on Starter and up.</p>`
+      ${!ME.followGate ? `<p class="hint" style="margin:0">Only send the link to people who follow you. Available on Creator and up.</p>`
         : R.require_follow ? `<textarea rows="3" data-f="follow_dm" maxlength="640" aria-label="Follow check message">${esc(R.follow_dm)}</textarea>
         <div class="two2"><input type="text" value="Visit Profile" disabled aria-label="Visit profile button"><input type="text" data-f="followed_button_text" maxlength="60" value="${esc(R.followed_button_text)}" aria-label="I'm following button"></div>
         <p class="hint">The link is sent only after Instagram confirms they follow you.</p>` : ""}</div>`;
@@ -553,8 +553,8 @@ function drawWizard() {
         <p class="hint">Sent once per person, within Instagram's 24-hour window.</p>` : ""}</div>`;
     if (!R.followup_on && QUICK.ref && !refPromoHidden()) h += `<div class="blk refpromo"><div class="hd"><b>₹ Your Auto DMs can earn for you</b>
         <button type="button" class="dmbtn" data-refx aria-label="Hide this tip" style="width:auto">✕</button></div>
-      <p class="hint" style="margin:0">Add a follow-up that shares your {{ brand }} invite link. Every 10 creators who join = 1 month of Starter free,
-        plus 20% of what they pay for 12 months. <a href="/app/refer" target="_blank" rel="noopener">How it works</a></p>
+      <p class="hint" style="margin:0">Add a follow-up that shares your {{ brand }} invite link. Every 10 creators who join = 1 month of Creator free,
+        plus 20% when they buy a yearly plan. <a href="/app/refer" target="_blank" rel="noopener">How it works</a></p>
       <button type="button" class="btn sm" data-refup>Add referral follow-up DM</button></div>`;
     h += `<details class="blk"><summary><b>More options</b> <span class="hint">name, tags, schedule, click tracking</span></summary>
       <div style="display:grid; gap:10px; margin-top:10px">

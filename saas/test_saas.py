@@ -871,9 +871,12 @@ class SaasTest(unittest.TestCase):
             self.hook(tap())
             self.assertIn("https://x.com", json.dumps(self.ig.messages()[-1]))
             acc = store.load_account("1789")
-            acc["plan"] = "starter"
+            acc["plan"] = "creator"
             store.save_account(acc)
             self.assertTrue(plans.has(acc, "follow_gate"))
+            acc["plan"] = "starter"  # retired, but the logins that still have it keep its features
+            self.assertTrue(plans.has(acc, "follow_gate"))
+            self.assertRaises(billing.BillingError, billing.price, "starter", "month")
 
     def test_seo_pages_and_files(self):
         import re as _re
@@ -1485,29 +1488,39 @@ class SaasTest(unittest.TestCase):
         self.connect_ig(new)
         self.assertEqual(len(users.get(me_id)["ref_signups"]), 1)
         self.assertIsNone(referrals.record_signup(users.get(me_id), "creator"))
-        # 10 sign-ups: one free month of Starter for every Instagram account of the referrer
+        # 10 sign-ups: one free month of Creator for every Instagram account of the referrer, no money
         for i in range(9):
             u = users.create(f"f{i}@example.com")
             self.assertIsNotNone(referrals.record_signup(u, "creator", f"f{i}"))
         me = users.get(me_id)
-        self.assertEqual(me["ref_months"], 1)
-        self.assertEqual(users.current_plan(me), "starter")
-        self.assertEqual(billing.plans.plan_of(store.load_account("1789")), "starter")
-        # a referrer on a paid plan gets the Starter price as earnings instead
+        self.assertEqual((me["ref_months"], me.get("earnings", [])), (1, []))
+        self.assertEqual(users.current_plan(me), "creator")
+        self.assertEqual(billing.plans.plan_of(store.load_account("1789")), "creator")
+        # a referrer on a paid plan gets the free month too, queued after the paid period ends
         users.set_plan(users.get(me_id), "pro")
+        me = users.get(me_id)
+        me["plan_until"] = int(time.time()) + 10 * 86400
+        users.save(me)
         for i in range(10):
             referrals.record_signup(users.create(f"g{i}@example.com"), "creator")
         me = users.get(me_id)
-        self.assertEqual((me["ref_months"], me["earnings"][0]["kind"], me["earnings"][0]["commission"]), (2, "bonus", 149))
-        # the friend pays: 20% to the referrer, once
-        store.set_json("s:order:order_F", {"id": "order_F", "user": friend["id"], "plan": "pro", "period": "month", "amount": 499,
+        self.assertEqual((me["ref_months"], me.get("earnings", [])), (2, []))
+        self.assertGreaterEqual(me["bonus_until"], me["plan_until"] + 29 * 86400)
+        # the friend pays monthly: no commission; yearly: 20% to the referrer, once
+        store.set_json("s:order:order_M", {"id": "order_M", "user": friend["id"], "plan": "pro", "period": "month", "amount": 599,
+                                           "receipt": "r", "status": "created", "created": int(time.time())})
+        billing.activate("order_M", "pay_M")
+        self.assertEqual(users.get(me_id).get("earnings", []), [])
+        store.set_json("s:order:order_F", {"id": "order_F", "user": friend["id"], "plan": "pro", "period": "year", "amount": 5999,
                                            "receipt": "r", "status": "created", "created": int(time.time())})
         billing.activate("order_F", "pay_F")
         billing.activate("order_F", "pay_F")
         me = users.get(me_id)
         comm = [e for e in me["earnings"] if e["kind"] == "commission"]
-        self.assertEqual([(e["amount"], e["commission"], e["from"]) for e in comm], [(499, 100, "fr•••@example.com")])
-        self.assertEqual(referrals.balance(me)["available"], 249)
+        self.assertEqual([(e["amount"], e["commission"], e["from"]) for e in comm], [(5999, 1200, "fr•••@example.com")])
+        self.assertEqual(referrals.balance(me)["available"], 1200)
+        me["earnings"][0]["commission"] = 300  # pretend it was a smaller plan, to check the ₹500 minimum
+        users.save(me)
         # withdraw: needs a UPI ID and ₹500
         self.ig.me = creator_me
         self.login()
@@ -1519,7 +1532,7 @@ class SaasTest(unittest.TestCase):
         me["earnings"].insert(0, {"id": "x", "kind": "commission", "amount": 2000, "commission": 400, "plan": "pro", "at": 1, "from": "x"})
         users.save(me)
         p = self.c.post("/api/refer/payout", json={}).get_json()["payout"]
-        self.assertEqual((p["amount"], p["upi"], p["status"]), (649, "om@okaxis", "requested"))
+        self.assertEqual((p["amount"], p["upi"], p["status"]), (700, "om@okaxis", "requested"))
         self.assertEqual(self.c.get("/api/refer").get_json()["available"], 0)
         # the team marks it paid on /owner
         h = {"Authorization": "Basic " + base64.b64encode(b"x:boss").decode()}
@@ -1527,7 +1540,7 @@ class SaasTest(unittest.TestCase):
         self.assertEqual(self.c.post("/owner/payout", json={"user": me_id, "id": p["id"]}).status_code, 401)
         self.assertEqual(self.c.post("/owner/payout", headers=h, json={"user": me_id, "id": p["id"]}).get_json()["payout"]["status"], "paid")
         r = self.c.get("/api/refer").get_json()
-        self.assertEqual((r["paid"], r["requested"], r["payouts"][0]["status"]), (649, 0, "paid"))
+        self.assertEqual((r["paid"], r["requested"], r["payouts"][0]["status"]), (700, 0, "paid"))
 
     def test_bio_signup_form(self):
         self.login()
@@ -3273,7 +3286,7 @@ class SaasTest(unittest.TestCase):
         # Free: locked features answer 403 with the plan they need
         r = self.c.post("/api/mcp-key", json={})
         self.assertEqual((r.status_code, r.get_json()["upgrade"]), (403, "Pro"))
-        self.assertEqual(self.c.get("/api/leads.csv").get_json()["upgrade"], "Starter")
+        self.assertEqual(self.c.get("/api/leads.csv").get_json()["upgrade"], "Creator")
         self.assertEqual(self.c.post("/api/courses/video", json={"name": "a.mp4", "size": 10}).get_json()["upgrade"], "Pro")
         self.assertEqual(self.c.put("/api/agents", json={"lead": {"enabled": True}}).get_json()["upgrade"], "Creator")
         self.assertEqual(self.c.post("/api/team", json={"name": "A", "role": "manager"}).status_code, 403)
