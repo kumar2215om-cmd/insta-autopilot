@@ -2611,6 +2611,30 @@ class SaasTest(unittest.TestCase):
         self.c.delete(f"/api/shop/products/{prod['id']}", json={})
         self.assertEqual(anon.get(dl + "/file").status_code, 200)
         self.assertEqual(anon.get(f"/creator/p/{prod['id']}").status_code, 404)
+        # sales-page extras: discount, link delivery, FAQs, about, coupon, phone, stock limit, pixel, theme
+        lp = self.c.put("/api/shop/products", json={
+            "title": "Big Pack", "price": "199", "mrp": "399", "link": "https://drive.google.com/x", "benefits": ["39 prompts", ""],
+            "faqs": [{"q": "How is it delivered?", "a": "By email."}, {"q": ""}], "about": "Hi, I'm Om",
+            "coupons": [{"code": "om50", "kind": "pct", "value": 50}], "ask_phone": True, "stock": 5, "pixel": "12ab34", "theme": "dark"}).get_json()["product"]
+        self.assertEqual((lp["mrp"], lp["faqs"], lp["benefits"], lp["coupons"][0]["code"], lp["pixel"], lp["stock"]),
+                         (399, [{"q": "How is it delivered?", "a": "By email."}], ["39 prompts"], "OM50", "1234", 5))
+        page = anon.get(f"/creator/p/{lp['id']}").get_data(as_text=True)
+        for t in ("₹399", "50% off", "How is it delivered?", "Only 5 left", "Coupon code", "fbq('init', '1234')", "About me", 'class="dark'):
+            self.assertIn(t, page)
+        self.assertEqual(anon.post(f"/creator/p/{lp['id']}/coupon", json={"code": "nope"}).status_code, 400)
+        self.assertEqual(anon.post(f"/creator/p/{lp['id']}/coupon", json={"code": "om50"}).get_json(), {"price": 99, "code": "OM50", "off": 100})
+        self.assertIn("mobile", anon.post(f"/creator/p/{lp['id']}/order", json={"email": "a@b.co"}).get_json()["error"])
+        o = anon.post(f"/creator/p/{lp['id']}/order", json={"email": "a@b.co", "phone": "98765 43210", "coupon": "OM50"}).get_json()
+        self.assertEqual(o["amount"], 9900)
+        sig = hmac.new(b"sek", b"order_S1|pay_2", hashlib.sha256).hexdigest()
+        dl2 = anon.post(f"/creator/p/{lp['id']}/paid", json={"order_id": "order_S1", "payment_id": "pay_2", "signature": sig}).get_json()["download"]
+        self.assertIn("https://drive.google.com/x", anon.get(dl2).get_data(as_text=True))
+        r = self.c.get("/api/shop").get_json()
+        p2 = [x for x in r["products"] if x["id"] == lp["id"]][0]
+        self.assertEqual((p2["coupons"][0]["used"], p2["stock_left"], r["sales"][0]["phone"], r["sales"][0]["coupon"]), (1, 4, "9876543210", "OM50"))
+        # an original price not above the price is dropped; a file or a link is needed
+        self.assertEqual(self.c.put("/api/shop/products", json={"title": "X", "price": 199, "mrp": 150, "link": "https://a.co"}).get_json()["product"]["mrp"], 0)
+        self.assertIn("link", self.c.put("/api/shop/products", json={"title": "X", "price": 199}).get_json()["error"])
 
     def test_store_locked_event_booking(self):
         import shop

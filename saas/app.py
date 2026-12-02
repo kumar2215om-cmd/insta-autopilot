@@ -2446,7 +2446,7 @@ def api_shop():
     user = shop_owner()
     base = f"{site_url()}/{acc.get('username', '')}/p/"
     return jsonify(ready=shop.ready(), payout=shop.refresh(user),
-                   products=[{**p, "url": base + p["id"], "seats_left": shop.seats_left(p),
+                   products=[{**p, "url": base + p["id"], "seats_left": shop.seats_left(p), "stock_left": shop.stock_left(p),
                               "when": shop.when_text(p["start"], p.get("minutes", 0)) if p.get("type") == "event" else ""}
                              for p in shop.products(acc["id"])],
                    sales=shop.sales(acc["id"], 50), plan_fee=plans.platform_fee(acc, 499))
@@ -2517,7 +2517,11 @@ def product_page(username, pid):
     if not can_buy and session.get("uid") == acc["id"]:
         status = shop.payout(owner).get("status") if owner else ""
         why = ("over" if over else "payments_off" if not shop.ready() else "verifying" if status else "no_bank")
-    return render_template("product.html", acc=public_account(acc), prod=prod, page={**page, "theme": theme_of(page)},
+    return render_template("product.html", acc={**public_account(acc), "name": acc.get("name") or ""}, prod=prod,
+                           page={**page, "theme": theme_of(page)}, mine=session.get("uid") == acc["id"],
+                           desc_html=guides.blocks_html(prod.get("desc", "")), about_html=guides.blocks_html(prod.get("about", "")),
+                           stock=shop.stock_left(prod) if kind in ("file", "locked") else None,
+                           has_coupons=any(c.get("on", True) for c in prod.get("coupons") or []),
                            can_buy=can_buy, why=why, kind=kind, over=over,
                            when=shop.when_text(prod["start"], prod.get("minutes", 0)) if kind == "event" else "",
                            seats=shop.seats_left(prod) if kind == "event" else None,
@@ -2537,6 +2541,22 @@ def product_slots(username, pid):
     resp = jsonify(days=list(out.values()), minutes=prod["minutes"])
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@app.post("/<username>/p/<pid>/coupon")
+def product_coupon(username, pid):
+    """Checks a coupon code on a product page: the new price, before paying."""
+    acc, prod = shop_product(username, pid)
+    ip = client_ip()
+    k = f"s:cpnip:{ip}:{int(time.time() // 60)}"
+    if (store.redis("INCR", k) or 0) > 20:  # no guessing codes
+        return jsonify(error="Too many tries. Wait a minute."), 429
+    store.redis("EXPIRE", k, 60)
+    try:
+        price, code = shop.price_for(prod, (request.get_json(silent=True) or {}).get("code"))
+    except shop.ShopError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(price=price, code=code, off=prod["price"] - price)
 
 
 @app.post("/<username>/p/<pid>/order")
@@ -2588,7 +2608,7 @@ def download_page(token):
                            token=token, left=max(0, shop.DL_MAX - d["n"]), content=content, join=join, cal=cal,
                            when=shop.when_text(d["when"], d.get("minutes") or 0) if d.get("when") else "",
                            started=bool(d.get("when")) and time.time() > d["when"] - 15 * 60,
-                           has_file=bool(d.get("file_id")))
+                           has_file=bool(d.get("file_id")), link=(prod.get("link") if prod.get("id") else None) or d.get("link", ""))
 
 
 @app.get("/d/<token>/file")

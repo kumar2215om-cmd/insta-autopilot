@@ -41,8 +41,9 @@
         <p style="margin:16px 0 0; font-size:13px">Bookmark this page: it stays open for 30 days. We've emailed you the link.</p>
       {% else %}
         <p>Thanks for your purchase{% if acc.username %} from @{{ acc.username }}{% endif %}! We've also emailed you this link.</p>
-        <a class="dl" href="/d/{{ token }}/file">⬇ Download</a>
-        <p style="margin:16px 0 0; font-size:13px">{{ left }} download{{ "s" if left != 1 }} left · link works for 30 days</p>
+        {% if has_file %}<a class="dl" href="/d/{{ token }}/file">⬇ Download</a>{% endif %}
+        {% if link %}<a class="dl" href="{{ link }}" target="_blank" rel="noopener"{% if has_file %} style="margin-top:10px"{% endif %}>🔗 Open your {{ "link" if has_file else "download" }}</a>{% endif %}
+        <p style="margin:16px 0 0; font-size:13px">{% if has_file %}{{ left }} download{{ "s" if left != 1 }} left · {% endif %}this page works for 30 days</p>
       {% endif %}
     {% endif %}
   </div>

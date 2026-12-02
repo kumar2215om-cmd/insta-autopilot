@@ -3,120 +3,161 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% set icon = {"event": "🎟", "booking": "🗓", "locked": "🔒"}.get(kind, "📦") %}
+{% set label = prod.button or ({"event": "Get ticket", "booking": "Book", "locked": "Unlock"}.get(kind, "Buy now") ~ " · ₹" ~ "{:,}".format(prod.price)) %}
+{% set sold_out = (kind == "event" and seats == 0) or stock == 0 %}
 <title>{{ prod.title }} · @{{ acc.username }}</title>
-<meta name="description" content="{{ (prod.desc or prod.title)[:150] }}">
+<meta name="description" content="{{ (prod.desc or prod.title)|replace('*', '')|striptags|truncate(150) }}">
 <meta property="og:title" content="{{ prod.title }} · ₹{{ prod.price }}">
-<meta property="og:description" content="{{ (prod.desc or '')[:150] }}">
+<meta property="og:description" content="{{ (prod.desc or '')|replace('*', '')|striptags|truncate(150) }}">
 {% if prod.cover %}<meta property="og:image" content="{{ prod.cover }}">{% endif %}
 <link rel="icon" href="{{ acc.pic or 'data:,' }}">
-{% include "_bio_style.html" %}
+{% include "_course_style.html" %}
 <style>
-  .wrap.pg { max-width:1060px; }
-  .pg .card, .t-studio .pg .card { transition:none; }
-  .pg .card:hover, .pg .card:active, .t-studio .pg .card:hover { transform:none; }
-  .t-studio .pg .card:hover { box-shadow:6px 6px 0 #111318; }
-  .pgrid { display:grid; gap:18px; margin-top:18px; grid-template-columns:minmax(0, 1fr); }
-  .media .cover { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; }
-  .ph { aspect-ratio:4/3; position:relative; display:flex; flex-direction:column; justify-content:flex-end; gap:10px; padding:24px;
-        background:radial-gradient(rgba(255,255,255,.18) 1.2px, transparent 1.6px) 0 0/18px 18px, linear-gradient(140deg, var(--rose), var(--cer)); color:#fff; overflow:hidden; }
-  .ph .emo2 { position:absolute; top:18px; right:22px; font-size:clamp(64px, 14vw, 120px); line-height:1; transform:rotate(8deg); filter:drop-shadow(4px 6px 0 rgba(0,0,0,.18)); }
-  .ph .pt { font:900 clamp(24px, 4.4vw, 40px)/1.08 Inter, sans-serif; letter-spacing:-.02em; max-width:85%; text-wrap:balance; text-shadow:0 2px 12px rgba(0,0,0,.18); }
-  .ph .by { font:800 12px 'JetBrains Mono', monospace; text-transform:uppercase; letter-spacing:.08em; opacity:.9; }
-  .t-studio .ph { background:radial-gradient(rgba(17,19,24,.16) 1.2px, transparent 1.6px) 0 0/18px 18px, #2E3BFF; }
-  .t-studio .ph .pt { font-family:'Bricolage Grotesque', Manrope, sans-serif; font-weight:800; text-shadow:none; }
-  .t-studio .ph .pt span { background:#D4FF3A; color:#111318; padding:0 .12em; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
-  .pbox { padding:22px 20px; }
-  .kind { display:inline-block; font:800 11.5px 'JetBrains Mono', monospace; text-transform:uppercase; letter-spacing:.08em; color:var(--rose); margin:0 0 8px; }
-  .pbox h1 { font-size:clamp(24px, 3.2vw, 32px); line-height:1.12; margin:0 0 10px; text-wrap:balance; }
-  .price-big { font:900 36px Inter, sans-serif; margin:0 0 14px; letter-spacing:-.02em; }
-  .about { padding:22px 20px; }
-  .about h2 { font-size:18px; margin:0 0 10px; }
-  .desc { white-space:pre-line; color:var(--card-ink); font-weight:500; font-size:16px; line-height:1.65; margin:0; overflow-wrap:anywhere; }
-  .buy { display:grid; gap:10px; }
-  .buy input { width:100%; padding:13px 14px; border-radius:12px; border:2px solid var(--line); font-weight:600; font-size:16px; font-family:inherit; background:transparent; color:inherit; }
-  .buy > button { padding:15px; border-radius:999px; border:0; background:var(--rose); color:#fff; font-weight:900; font-size:17px; font-family:inherit; cursor:pointer; }
-  .buy > button:disabled { opacity:.6; cursor:default; }
-  .msg { min-height:20px; font-weight:700; font-size:14px; margin:0; }
-  .msg.err { color:#c2410c; }
-  .info { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:0 0 16px; font-size:15px; }
-  .pill2 { font:800 12px 'JetBrains Mono', monospace; text-transform:uppercase; background:#D4FF3A; color:#111318; border:2px solid #111318; border-radius:999px; padding:3px 10px; }
-  .pill2.bad { background:#FDECEC; color:#E5484D; border-color:#E5484D; }
-  .muted2 { color:var(--card-mute); font-weight:600; font-size:14px; margin:0; }
+  .top { max-width:1120px; margin:0 auto; padding:16px; display:flex; align-items:center; gap:10px; }
+  .top .av { width:40px; height:40px; border-radius:50%; border:2px solid var(--line); overflow:hidden; background:var(--soft); display:grid; place-items:center; font-weight:800; flex:none; }
+  .top .av img { width:100%; height:100%; object-fit:cover; }
+  .top b { font-size:15px; } .top a { color:inherit; text-decoration:none; }
+  .top .mine { margin-left:auto; }
+  .page { max-width:1120px; margin:0 auto; padding:0 16px 40px; display:grid; grid-template-columns:minmax(0, 1fr) 370px; grid-template-areas:"lead buy" "rest buy"; column-gap:28px; align-items:start; }
+  .lead { grid-area:lead; } .rest { grid-area:rest; } .buy { grid-area:buy; }
+  .media { overflow:hidden; aspect-ratio:16/10; background:var(--soft); }
+  .media img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph { width:100%; height:100%; position:relative; display:flex; flex-direction:column; justify-content:flex-end; gap:10px; padding:28px; color:#fff;
+        background:radial-gradient(rgba(17,19,24,.16) 1.2px, transparent 1.6px) 0 0/18px 18px, var(--acc); }
+  .ph .e { position:absolute; top:22px; right:26px; font-size:clamp(64px, 11vw, 120px); line-height:1; transform:rotate(8deg); }
+  .ph .by { font:800 12px var(--mono); text-transform:uppercase; letter-spacing:.08em; opacity:.9; }
+  .ph .pt { font:800 clamp(26px, 4.2vw, 44px)/1.08 var(--head); letter-spacing:-.02em; max-width:85%; }
+  .ph .pt span { background:var(--volt); color:#111318; padding:0 .12em; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+  h1 { font-size:clamp(28px, 4vw, 42px); font-weight:800; margin:22px 0 12px; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
+  .sec { margin-top:22px; padding:22px; }
+  .sec h2 { font-size:22px; margin:0 0 14px; }
+  .ben { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px; margin:0; padding:0; list-style:none; }
+  .ben li { display:flex; gap:10px; align-items:flex-start; padding:12px 14px; border:2px solid var(--line); border-radius:14px; background:var(--card); font-weight:700; }
+  .ben li::before { content:"✓"; flex:none; width:22px; height:22px; border-radius:50%; background:var(--volt); color:#111318; border:1.5px solid #111318; display:grid; place-items:center; font-size:13px; font-weight:900; }
+  .about { display:flex; gap:16px; align-items:flex-start; }
+  .about .av { width:72px; height:72px; border-radius:50%; border:2.5px solid var(--line); overflow:hidden; flex:none; background:var(--soft); display:grid; place-items:center; font:800 26px var(--head); }
+  .about .av img { width:100%; height:100%; object-fit:cover; }
+  .faq { border-top:1.5px solid var(--hair); } .faq:first-of-type { border-top:0; }
+  .faq summary { padding:14px 0; font-weight:800; display:flex; gap:10px; }
+  .faq summary::after { content:"+"; margin-left:auto; font-size:20px; line-height:1; }
+  .faq[open] summary::after { content:"−"; }
+  .faq div { padding:0 0 14px; color:var(--mute); white-space:pre-line; }
+  .buy { position:sticky; top:16px; padding:22px; display:grid; gap:12px; }
+  .kind { font:800 11.5px var(--mono); text-transform:uppercase; letter-spacing:.08em; color:var(--acc); }
+  .dark .kind { color:#8C95FF; }
+  .price { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .price b { font:800 38px var(--head); letter-spacing:-.03em; }
+  .price s { color:var(--mute); font-weight:700; font-size:18px; }
+  .off { background:var(--win); color:#fff; border-radius:999px; padding:3px 10px; font:800 13px Manrope, sans-serif; }
+  .info { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; font-size:15px; }
+  .pill2 { font:800 12px var(--mono); text-transform:uppercase; background:var(--volt); color:#111318; border:2px solid #111318; border-radius:999px; padding:3px 10px; }
+  .pill2.bad { background:#FDECEC; color:var(--bad); border-color:var(--bad); }
+  #buyf { display:grid; gap:10px; }
+  .cpn { display:flex; gap:8px; } .cpn .field { flex:1; text-transform:uppercase; min-width:0; }
+  .cpn button { border:2px solid var(--line); background:var(--card); color:var(--ink); border-radius:12px; padding:0 14px; font:800 14px Manrope, sans-serif; cursor:pointer; }
+  .cpnmsg { font-size:13.5px; font-weight:700; margin:-4px 0 0; } .cpnmsg.ok { color:var(--win); } .cpnmsg.err { color:var(--bad); }
   .slots { display:grid; gap:10px; }
   .dayrow { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
   .dayrow::-webkit-scrollbar { display:none; }
-  .dayrow button, .times button { flex:none; border:2px solid var(--line); background:var(--card); color:var(--card-ink); border-radius:12px; padding:8px 12px; font-weight:800; font-size:13px; font-family:inherit; cursor:pointer; }
+  .dayrow button, .times button { flex:none; border:2px solid var(--line); background:var(--card); color:var(--ink); border-radius:12px; padding:8px 12px; font:800 13px Manrope, sans-serif; cursor:pointer; }
   .times { display:grid; grid-template-columns:repeat(auto-fill, minmax(88px, 1fr)); gap:8px; }
-  .dayrow button[aria-pressed="true"], .times button[aria-pressed="true"] { background:#2E3BFF; border-color:#111318; color:#fff; }
-  .trust { display:grid; gap:6px; font-size:13px; color:var(--card-mute); font-weight:700; margin-top:16px; padding-top:14px; border-top:1px dashed color-mix(in srgb, var(--card-mute) 45%, transparent); }
-  .off { display:flex; gap:12px; align-items:flex-start; border-radius:14px; padding:14px 16px; background:color-mix(in srgb, var(--card-mute) 10%, var(--card)); }
-  .off .ic { font-size:22px; line-height:1.2; }
-  .off b { display:block; font-size:15.5px; }
-  .off p { margin:4px 0 0; color:var(--card-mute); font-weight:600; font-size:14px; line-height:1.5; }
-  .off.mine { background:#FFF8EC; color:#7A4A06; border:2px dashed #F5C98B; margin-top:10px; }
-  .off.mine p { color:#7A4A06; }
-  .off.mine a { color:inherit; font-weight:800; }
-  .t-studio .price-big { font-family:'Bricolage Grotesque', Manrope, sans-serif; }
-  .t-studio .media .cover, .t-studio .ph { border-bottom:0; }
-  .t-studio .buy input { border:2.5px solid #111318; }
-  .t-studio .buy > button { background:#2E3BFF; border:2.5px solid #111318; box-shadow:4px 4px 0 #111318; }
-  .t-studio .kind { color:#2E3BFF; }
-  @media (min-width:860px) {
-    .pgrid { grid-template-columns:minmax(0, 1.2fr) minmax(330px, 1fr); grid-template-areas:"media box" "about box"; align-items:start; gap:24px; }
-    .media { grid-area:media; } .about { grid-area:about; }
-    .pbox { grid-area:box; position:sticky; top:20px; padding:26px 24px; }
+  .dayrow button[aria-pressed="true"], .times button[aria-pressed="true"] { background:var(--acc); color:#fff; }
+  .muted2 { color:var(--mute); font-weight:600; font-size:14px; margin:0; }
+  .trust { display:grid; gap:5px; font-size:13px; color:var(--mute); font-weight:700; padding-top:12px; border-top:1.5px dashed var(--hair); }
+  .offbox { display:flex; gap:12px; align-items:flex-start; border-radius:14px; padding:14px 16px; background:var(--soft); }
+  .offbox .ic { font-size:22px; line-height:1.2; } .offbox b { display:block; }
+  .offbox p { margin:4px 0 0; color:var(--mute); font-weight:600; font-size:14px; line-height:1.5; }
+  .offbox.mine { background:#FFF8EC; color:#7A4A06; border:2px dashed #F5C98B; } .offbox.mine p, .offbox.mine a { color:#7A4A06; } .offbox.mine a { font-weight:800; }
+  .legal { text-align:center; font-size:13px; margin-top:22px; } .legal a { color:var(--mute); margin:0 6px; }
+  .mbar { display:none; }
+  @media (max-width:900px) {
+    .page { grid-template-columns:1fr; grid-template-areas:"lead" "buy" "rest"; }
+    .buy { position:static; margin-top:22px; }
+    .mbar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:5; gap:12px; align-items:center; padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+            background:var(--card); border-top:2.5px solid var(--line); }
+    .mbar b { font:800 22px var(--head); } .mbar s { color:var(--mute); font-size:14px; margin-left:6px; }
+    .mbar .btn { margin-left:auto; padding:11px 20px; }
+    body.hasbar { padding-bottom:84px; }
   }
 </style>
-</head>
-<body class="t-{{ page.theme }}">
-{% set icon = {"event": "🎟", "booking": "🗓", "locked": "🔒"}.get(kind, "📦") %}
-<div class="wrap pg">
-  <div class="top">
-    <a class="av" href="/{{ acc.username }}" aria-label="@{{ acc.username }}">{% if acc.pic %}<img src="{{ acc.pic }}" alt="">{% else %}<div class="ini">{{ (acc.username or "?")[0]|upper }}</div>{% endif %}</a>
-    <div><div class="handle">@{{ acc.username }}</div><div class="tags"><span class="tag">{{ {"event": "live event", "booking": "1:1 call", "locked": "members only"}.get(kind, "digital product") }}</span></div></div>
-  </div>
-  <div class="pgrid">
-    <div class="card shadow media">
-      {% if prod.cover %}<img class="cover" src="{{ prod.cover }}" alt="">
-      {% else %}<div class="ph" aria-hidden="true"><span class="emo2">{{ icon }}</span><span class="by">@{{ acc.username }}</span><span class="pt"><span>{{ prod.title }}</span></span></div>{% endif %}
-    </div>
-    <aside class="card shadow pbox">
-      <span class="kind">{{ icon }} {{ {"event": "Live event", "booking": "1:1 call", "locked": "Members only"}.get(kind, "Digital download") }}</span>
-      <h1>{{ prod.title }}</h1>
-      <div class="price-big">₹{{ "{:,}".format(prod.price) }}</div>
-      {% if kind == "event" %}<div class="info"><b>📅 {{ when }}</b>{% if seats is not none %}<span class="pill2 {{ 'bad' if seats == 0 }}">{{ "Sold out" if seats == 0 else seats ~ " seat" ~ ("s" if seats != 1 else "") ~ " left" }}</span>{% endif %}{% if over %}<span class="pill2 bad">This event is over</span>{% endif %}</div>
-      {% elif kind == "booking" %}<div class="info"><b>🗓 1:1 session · {{ prod.minutes }} min</b><span class="muted2">Available {{ days }}</span></div>
-      {% elif kind == "locked" %}<div class="info"><b>🔒 Unlocks instantly after payment</b></div>{% endif %}
-      {% if can_buy %}
-      <form class="buy" id="buy" novalidate>
-        {% if kind == "booking" %}<div class="slots" id="slots"><p class="muted2">Loading free times…</p></div>{% endif %}
-        <input id="email" type="email" placeholder="Your email ({{ 'confirmation' if kind in ('event', 'booking') else 'access link' }} is sent here)" autocomplete="email" required aria-label="Your email">
-        <input id="name" type="text" placeholder="Your name{{ '' if kind == 'booking' else ' (optional)' }}" autocomplete="name" aria-label="Your name">
-        {% if not (kind == "event" and seats == 0) %}<button type="submit" id="go">{{ {"event": "Get ticket", "booking": "Book", "locked": "Unlock"}.get(kind, "Buy now") }} · ₹{{ "{:,}".format(prod.price) }}</button>{% endif %}
-        <p class="msg" id="msg" role="status" aria-live="polite"></p>
-      </form>
-      <div class="trust"><span>⚡ {{ {"event": "Instant confirmation", "booking": "Instant confirmation", "locked": "Instant access"}.get(kind, "Instant download") }}</span><span>🔒 UPI, cards, netbanking via Razorpay</span><span>✉️ {{ "Reminder on the day" if kind in ("event", "booking") else "Link emailed to you" }}</span></div>
-      {% else %}
-      <div class="off"><span class="ic" aria-hidden="true">{{ "⏰" if over else "⏸" }}</span><div><b>{{ "This event is over" if over else "Not on sale right now" }}</b>
-        <p>{% if over %}Follow <a href="/{{ acc.username }}">@{{ acc.username }}</a> for the next one.{% else %}This product isn't on sale right now. Please check again soon.{% endif %}</p></div></div>
-      {% if why and why != "over" %}
-      <div class="off mine"><span class="ic" aria-hidden="true">👀</span><div><b>Only you see this: why buyers can't pay yet</b>
-        <p>{% if why == "payments_off" %}Payments aren't switched on for ReplyInbox stores yet. Nothing to do on your side.
-        {% elif why == "verifying" %}Your bank account is still being verified. Selling starts when it's active. <a href="/app/payments">Check Payments →</a>
-        {% else %}Add your bank account so money from sales reaches you. <a href="/app/payments">Add bank account →</a>{% endif %}</p></div></div>
-      {% endif %}
-      {% endif %}
-    </aside>
-    {% if prod.desc %}
-    <section class="card shadow about"><h2>{{ {"event": "About this event", "booking": "About this call", "locked": "What you unlock"}.get(kind, "What you get") }}</h2>
-      <p class="desc">{{ prod.desc }}</p></section>
-    {% endif %}
-  </div>
-  <footer>Sold by <a href="/{{ acc.username }}">@{{ acc.username }}</a><br><span class="made">Made with <a href="/">{{ brand }}</a> · <a href="/terms">Terms</a> · <a href="/refund">Refunds</a></span></footer>
-</div>
-{% if can_buy %}
+{% if prod.pixel %}
 <script>
-const $ = (id) => document.getElementById(id), base = location.pathname.replace(/\/$/, "");
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '{{ prod.pixel }}'); fbq('track', 'PageView'); fbq('track', 'ViewContent', {content_name: {{ prod.title|tojson }}, value: {{ prod.price }}, currency: 'INR'});
+</script>
+{% endif %}
+</head>
+<body class="{{ 'dark' if prod.theme == 'dark' }}{{ ' hasbar' if can_buy and not sold_out }}">
+<header class="top">
+  <a class="av" href="/{{ acc.username }}" aria-label="@{{ acc.username }}">{% if acc.pic %}<img src="{{ acc.pic }}" alt="">{% else %}{{ (acc.username or "?")[0]|upper }}{% endif %}</a>
+  <a href="/{{ acc.username }}"><b>@{{ acc.username }}</b></a>
+  {% if mine %}<a class="btn ghost sm mine" href="/app/products">✏️ Edit in Store</a>{% endif %}
+</header>
+<main class="page">
+  <div class="lead">
+    <div class="box media">{% if prod.cover %}<img src="{{ prod.cover }}" alt="">
+      {% else %}<div class="ph" aria-hidden="true"><span class="e">{{ icon }}</span><span class="by">@{{ acc.username }}</span><span class="pt"><span>{{ prod.title }}</span></span></div>{% endif %}</div>
+    <h1>{{ prod.title }}</h1>
+    <div class="meta">
+      <span class="chip">{{ icon }} {{ {"event": "Live event", "booking": "1:1 call", "locked": "Members only"}.get(kind, "Digital download") }}</span>
+      {% if kind == "event" %}<span class="chip">📅 {{ when }}</span>{% endif %}
+      {% if kind == "booking" %}<span class="chip">⏱ {{ prod.minutes }} min</span>{% endif %}
+      {% if stock is not none and stock > 0 and stock <= 20 %}<span class="chip volt">🔥 Only {{ stock }} left</span>{% endif %}
+      {% if kind in ("file", "locked") %}<span class="chip">⚡ Instant access</span>{% endif %}
+    </div>
+    {% if desc_html %}<div class="prose">{{ desc_html|safe }}</div>{% endif %}
+  </div>
+  <div class="rest">
+    {% if prod.benefits %}<section class="box sec"><h2>{{ "What you unlock" if kind == "locked" else "What you get" }}</h2><ul class="ben">{% for b in prod.benefits %}<li>{{ b }}</li>{% endfor %}</ul></section>{% endif %}
+
+    {% if prod.show_about != false %}<section class="box sec"><h2>About me</h2><div class="about">
+      <div class="av">{% if acc.pic %}<img src="{{ acc.pic }}" alt="">{% else %}{{ (acc.username or "?")[0]|upper }}{% endif %}</div>
+      <div><b style="font-size:17px">{{ acc.name or ("@" ~ acc.username) }}</b><div class="muted" style="font-size:14px">@{{ acc.username }}</div>
+        {% if about_html %}<div class="prose" style="margin-top:8px">{{ about_html|safe }}</div>{% endif %}</div></div></section>{% endif %}
+
+    {% if prod.faqs %}<section class="box sec"><h2>FAQs</h2>{% for f in prod.faqs %}<details class="faq"><summary>{{ f.q }}</summary><div>{{ f.a }}</div></details>{% endfor %}</section>{% endif %}
+    {% if prod.terms != false %}<p class="legal"><a href="/terms">Terms</a>·<a href="/refund">Refund policy</a>·<a href="/privacy">Privacy</a></p>{% endif %}
+  </div>
+
+  <aside class="box buy" id="buy">
+    <span class="kind">{{ icon }} {{ prod.title|truncate(48) }}</span>
+    <div class="price"><b id="pnow">₹{{ "{:,}".format(prod.price) }}</b>{% if prod.mrp and prod.mrp > prod.price %}<s>₹{{ "{:,}".format(prod.mrp) }}</s><span class="off">{{ ((1 - prod.price / prod.mrp) * 100)|round|int }}% off</span>{% endif %}</div>
+    {% if kind == "event" and (seats is not none or over) %}<div class="info">{% if seats is not none %}<span class="pill2 {{ 'bad' if seats == 0 }}">{{ "Sold out" if seats == 0 else seats ~ " seat" ~ ("s" if seats != 1 else "") ~ " left" }}</span>{% endif %}{% if over %}<span class="pill2 bad">This event is over</span>{% endif %}</div>
+    {% elif kind == "booking" %}<div class="info"><b>🗓 1:1 session · {{ prod.minutes }} min</b><span class="muted2">Available {{ days }}</span></div>
+    {% elif stock == 0 %}<div class="info"><span class="pill2 bad">Sold out</span></div>{% endif %}
+    {% if can_buy and not sold_out %}
+    <form id="buyf" novalidate>
+      {% if kind == "booking" %}<div class="slots" id="slots"><p class="muted2">Loading free times…</p></div>{% endif %}
+      <input class="field" id="email" type="email" placeholder="Email ({{ 'confirmation' if kind in ('event', 'booking') else 'your access' }} is sent here)" autocomplete="email" required aria-label="Your email">
+      <input class="field" id="name" type="text" placeholder="Your name{{ '' if kind == 'booking' else ' (optional)' }}" autocomplete="name" aria-label="Your name">
+      {% if prod.ask_phone %}<input class="field" id="phone" type="tel" inputmode="numeric" placeholder="Mobile number" autocomplete="tel" aria-label="Mobile number" required>{% endif %}
+      {% if has_coupons %}<div class="cpn"><input class="field" id="coupon" type="text" placeholder="Coupon code" aria-label="Coupon code" autocomplete="off"><button type="button" id="apply">Apply</button></div>
+      <p class="cpnmsg" id="cpnmsg" role="status" aria-live="polite"></p>{% endif %}
+      <button class="btn" type="submit" id="go">{{ label }}</button>
+      <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    </form>
+    <div class="trust"><span>⚡ {{ {"event": "Instant confirmation", "booking": "Instant confirmation", "locked": "Instant access"}.get(kind, "Instant download") }}</span><span>🔒 UPI, cards, netbanking via Razorpay</span><span>✉️ {{ "Reminder on the day" if kind in ("event", "booking") else "Access link emailed to you" }}</span></div>
+    {% elif not sold_out %}
+    <div class="offbox"><span class="ic" aria-hidden="true">{{ "⏰" if over else "⏸" }}</span><div><b>{{ "This event is over" if over else "Not on sale right now" }}</b>
+      <p>{% if over %}Follow <a href="/{{ acc.username }}">@{{ acc.username }}</a> for the next one.{% else %}This product isn't on sale right now. Please check again soon.{% endif %}</p></div></div>
+    {% if why and why != "over" %}
+    <div class="offbox mine"><span class="ic" aria-hidden="true">👀</span><div><b>Only you see this: why buyers can't pay yet</b>
+      <p>{% if why == "payments_off" %}Payments aren't switched on for ReplyInbox stores yet. Nothing to do on your side.
+      {% elif why == "verifying" %}Your bank account is still being verified. Selling starts when it's active. <a href="/app/payments">Check Payments →</a>
+      {% else %}Add your bank account so money from sales reaches you. <a href="/app/payments">Add bank account →</a>{% endif %}</p></div></div>
+    {% endif %}
+    {% endif %}
+  </aside>
+</main>
+{% if can_buy and not sold_out %}<div class="mbar"><b>₹{{ "{:,}".format(prod.price) }}</b>{% if prod.mrp and prod.mrp > prod.price %}<s>₹{{ "{:,}".format(prod.mrp) }}</s>{% endif %}
+  <a class="btn" href="#buy" id="mgo">{{ prod.button or {"event": "Get ticket", "booking": "Book", "locked": "Unlock"}.get(kind, "Buy now") }}</a></div>{% endif %}
+<p class="made">Sold by <a href="/{{ acc.username }}">@{{ acc.username }}</a> · Made with <a href="/">{{ brand }}</a></p>
+{% if can_buy and not sold_out %}
+<script>
+const $ = (id) => document.getElementById(id), base = location.pathname.replace(/\/$/, ""), px = (...a) => { if (window.fbq) fbq(...a); };
+const fmtR = (n) => "₹" + Number(n).toLocaleString("en-IN");
 async function post(path, body) {
   const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Something went wrong. Try again."); return d;
@@ -126,6 +167,17 @@ function loadCheckout() {
   return new Promise((ok, bad) => { if (window.Razorpay) return ok(); const s = document.createElement("script");
     s.src = "https://checkout.razorpay.com/v1/checkout.js"; s.onload = ok; s.onerror = () => bad(new Error("Couldn't load the payment window. Check your connection.")); document.head.appendChild(s); });
 }
+$("mgo").onclick = (e) => { e.preventDefault(); $("buy").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); setTimeout(() => $("email").focus(), 300); };
+let coupon = "";
+{% if has_coupons %}
+$("apply").onclick = async () => {
+  const code = $("coupon").value.trim(); const m = $("cpnmsg");
+  if (!code) { coupon = ""; $("pnow").textContent = fmtR({{ prod.price }}); m.textContent = ""; return; }
+  try { const d = await post(base + "/coupon", {code}); coupon = d.code; $("pnow").textContent = fmtR(d.price);
+    $("go").textContent = $("go").textContent.replace(/₹[\d,]+/, fmtR(d.price)); m.className = "cpnmsg ok"; m.textContent = `✓ ${d.code} applied: you save ${fmtR(d.off)}`; }
+  catch (err) { coupon = ""; $("pnow").textContent = fmtR({{ prod.price }}); m.className = "cpnmsg err"; m.textContent = err.message; }
+};
+{% endif %}
 let slot = null, D = [];
 {% if kind == "booking" %}
 function drawSlots(di) {
@@ -141,18 +193,20 @@ document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-ts]"); if (t) { slot = +t.dataset.ts; drawSlots(di); }
 });
 {% endif %}
-$("buy").onsubmit = async (e) => {
+$("buyf").onsubmit = async (e) => {
   e.preventDefault();
   {% if kind == "booking" %}if (!slot) { say("Pick a time first.", true); return; }{% endif %}
   const b = $("go"); b.disabled = true; say("Opening payment…");
   try {
     await loadCheckout();
-    const o = await post(base + "/order", {email: $("email").value, name: $("name").value, slot});
+    const o = await post(base + "/order", {email: $("email").value, name: $("name").value, phone: $("phone") ? $("phone").value : "", coupon, slot});
+    px("track", "InitiateCheckout", {content_name: {{ prod.title|tojson }}, value: o.amount / 100, currency: "INR"});
     const rzp = new Razorpay({key: o.key, order_id: o.order_id, amount: o.amount, currency: o.currency, name: "@{{ acc.username }}",
-      description: o.name, prefill: {email: o.email, name: $("name").value}, theme: {color: "#2E3BFF"},
+      description: o.name, prefill: {email: o.email, name: $("name").value, contact: o.phone || ""}, theme: {color: "#2E3BFF"},
       handler: async (r) => {
         say("Payment received. One moment…");
-        try { const d = await post(base + "/paid", {order_id: r.razorpay_order_id, payment_id: r.razorpay_payment_id, signature: r.razorpay_signature}); location.href = d.download; }
+        try { const d = await post(base + "/paid", {order_id: r.razorpay_order_id, payment_id: r.razorpay_payment_id, signature: r.razorpay_signature});
+          px("track", "Purchase", {content_name: {{ prod.title|tojson }}, value: o.amount / 100, currency: "INR"}); location.href = d.download; }
         catch (err) { say(err.message, true); }
       },
       modal: {ondismiss: () => { b.disabled = false; say(""); }}});
