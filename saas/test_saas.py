@@ -2622,7 +2622,7 @@ class SaasTest(unittest.TestCase):
         for t in ("₹399", "50% off", "How is it delivered?", "Only 5 left", "Coupon code", "fbq('init', '1234')", "About me", 'class="dark'):
             self.assertIn(t, page)
         self.assertEqual(anon.post(f"/creator/p/{lp['id']}/coupon", json={"code": "nope"}).status_code, 400)
-        self.assertEqual(anon.post(f"/creator/p/{lp['id']}/coupon", json={"code": "om50"}).get_json(), {"price": 99, "code": "OM50", "off": 100})
+        self.assertEqual(anon.post(f"/creator/p/{lp['id']}/coupon", json={"code": "om50"}).get_json(), {"price": 99, "code": "OM50", "off": 100, "gst": 0, "bump": 0, "total": 99, "currency": "INR"})
         self.assertIn("mobile", anon.post(f"/creator/p/{lp['id']}/order", json={"email": "a@b.co"}).get_json()["error"])
         o = anon.post(f"/creator/p/{lp['id']}/order", json={"email": "a@b.co", "phone": "98765 43210", "coupon": "OM50"}).get_json()
         self.assertEqual(o["amount"], 9900)
@@ -2635,6 +2635,36 @@ class SaasTest(unittest.TestCase):
         # an original price not above the price is dropped; a file or a link is needed
         self.assertEqual(self.c.put("/api/shop/products", json={"title": "X", "price": 199, "mrp": 150, "link": "https://a.co"}).get_json()["product"]["mrp"], 0)
         self.assertIn("link", self.c.put("/api/shop/products", json={"title": "X", "price": 199}).get_json()["error"])
+        # GST on top, a bump add-on, a US$ price and customers-decide pricing (US$, GST and bump need Creator: patched here)
+        self.enterContext(mock.patch.object(saas.plans, "has", lambda a, f: True))
+        put = lambda **d: self.c.put("/api/shop/products", json=d).get_json()
+        addon = put(title="Food pack", price=99, link="https://a.co/food")["product"]
+        self.assertIn("US$", put(title="Y", price=99, link="https://a.co", intl={"enabled": True})["error"])
+        self.assertIn("GSTIN", put(title="Y", price=99, link="https://a.co", gst={"enabled": True, "gstin": "BAD"})["error"])
+        main = put(title="Main", price=199, link="https://a.co/main", gst={"enabled": True, "pct": 18},
+                   bump={"enabled": True, "id": addon["id"], "price": 49}, intl={"enabled": True, "usd": 5})["product"]
+        self.assertEqual(main["bump"]["title"], "Food pack")
+        self.assertIn("Food pack for ₹49", anon.get(f"/creator/p/{main['id']}").get_data(as_text=True))
+        q = anon.post(f"/creator/p/{main['id']}/coupon", json={"bump": True}).get_json()
+        self.assertEqual((q["price"], q["gst"], q["bump"], q["total"]), (199, 36, 49, 284))
+        calls.clear()
+        o = anon.post(f"/creator/p/{main['id']}/order", json={"email": "b@b.co", "bump": True}).get_json()
+        self.assertEqual((o["amount"], o["currency"]), (28400, "INR"))
+        body = [c for c in calls if c[1] == "/v1/orders"][0][2]
+        self.assertEqual(body["transfers"][0]["amount"], int(round(saas.plans.platform_fee(store.load_account("1789"), 284)["creator_gets"] * 100)))
+        sig = hmac.new(b"sek", b"order_S1|pay_3", hashlib.sha256).hexdigest()
+        anon.post(f"/creator/p/{main['id']}/paid", json={"order_id": "order_S1", "payment_id": "pay_3", "signature": sig})
+        self.assertEqual(store.get_json("s:shoporder:order_S1_b")["status"], "paid")  # the add-on is delivered too
+        self.assertEqual([x["title"] for x in self.c.get("/api/shop").get_json()["sales"][:2]], ["Food pack", "Main"])
+        calls.clear()
+        o = anon.post(f"/creator/p/{main['id']}/order", json={"email": "c@c.co", "currency": "USD", "bump": True}).get_json()
+        self.assertEqual((o["amount"], o["currency"]), (500, "USD"))  # US$: no GST, no add-on, paid out after capture
+        self.assertNotIn("transfers", [c for c in calls if c[1] == "/v1/orders"][0][2])
+        pw = put(title="PW", price=49, link="https://a.co/pw", price_mode="pwyw", intl={"enabled": True, "usd": 3})["product"]
+        self.assertEqual((pw["price_mode"], pw["intl"]["enabled"]), ("pwyw", False))
+        self.assertIn("at least ₹49", anon.post(f"/creator/p/{pw['id']}/coupon", json={"amount": 20}).get_json()["error"])
+        self.assertEqual(anon.post(f"/creator/p/{pw['id']}/order", json={"email": "d@d.co", "amount": 150}).get_json()["amount"], 15000)
+        self.assertIn("₹49+", anon.get(f"/creator/p/{pw['id']}").get_data(as_text=True))
 
     def test_store_locked_event_booking(self):
         import shop
