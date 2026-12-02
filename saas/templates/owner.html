@@ -30,7 +30,7 @@
 <body>
 <main class="wrap">
   <p><b>MRR ₹{{ "{:,}".format(mrr) }}</b> ·
-    {% for k, p in plans.items() %}{{ p.name }} {{ by_plan[k] }}{{ " · " if not loop.last }}{% endfor %}
+    {% for k, p in plans.items() if k != "starter" or by_plan[k] %}{{ p.name }} {{ by_plan[k] }}{{ " · " if not loop.last }}{% endfor %}
     <span class="muted small">(logins per plan, active plans only; paid at checkout or given by hand below with Give; plans given by hand count in MRR too)</span></p>
   <details class="fold" id="f-logins"><summary><h1>Logins <span class="hl">{{ groups|length }}</span> <span class="muted" style="font-size:.5em">· {{ rows|length }} Instagram account{{ "s" if rows|length != 1 }}</span></h1></summary>
   <p class="muted">One plan per login: it covers every Instagram account connected under that login. Newest first. DMs are counted when the automation sends them.</p>
@@ -48,7 +48,7 @@
           {% if g.plan_set != "free" and g.until %}<span class="muted small">{{ "ended" if g.until < now else "until" }} <span data-ts="{{ g.until }}"></span></span>
           {% elif g.plan_set != "free" %}<span class="muted small">no end date</span>{% endif %}
           {% if g.referral_pro %}<div class="muted small">Pro via referral</div>{% endif %}</div>
-        <div class="give"><select data-p aria-label="Plan for {{ g.email }}">{% for k, p in plans.items() %}<option value="{{ k }}" {{ "selected" if k == g.plan_set }}>{{ p.name }}{{ " ₹" ~ p.price if p.price }}</option>{% endfor %}</select>
+        <div class="give"><select data-p aria-label="Plan for {{ g.email }}">{% for k, p in plans.items() if k != "starter" or k == g.plan_set %}<option value="{{ k }}" {{ "selected" if k == g.plan_set }}>{{ p.name }}{{ " ₹" ~ p.price if p.price }}</option>{% endfor %}</select>
           <select data-d aria-label="For how long"><option value="30">1 month</option><option value="90">3 months</option><option value="365">1 year</option><option value="0" {{ "selected" if g.plan_set != "free" and not g.until }}>No end date</option></select>
           <button type="button" class="giveb" data-give>Give</button></div></td>{% endif %}
       {% if r %}

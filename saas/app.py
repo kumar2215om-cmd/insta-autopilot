@@ -545,8 +545,8 @@ def compare_page(slug):
                                          f"{item['name']} alternative: {BRAND} vs {item['name']}",
                                          f"{item['name']} alternative for Instagram (2026)") if len(t) <= 65),
             "faq": [(f"Is {BRAND} a good {item['name']} alternative?", f"Yes, if {item['choose_us']}"),
-                    (f"How much does {BRAND} cost?", "Free for 1,000 DMs a month; Starter is ₹149 / $5, and Creator ₹199 / $9 a month "
-                                                     "with no monthly DM limit and AI replies included.")] + list(item.get("faq_extra", []))}
+                    (f"How much does {BRAND} cost?", "Free for 1,000 DMs a month; Creator is ₹199 / $9 a month with follow to unlock, "
+                                                     "no monthly DM limit and AI replies included.")] + list(item.get("faq_extra", []))}
     pillar, crumbs, related = cluster_context("compare", slug, f"vs {item['name']}")
     return content_page(page, f"/vs/{slug}", crumbs, related, pillar)
 
@@ -591,7 +591,7 @@ for _slug in seo.PILLARS:
 def pricing_sections():
     """The /pricing page body, built from plans.py so it always shows the live prices and limits."""
     P, U = plans.PLANS, plans.USD
-    order = ["free", "starter", "creator", "pro", "agency"]
+    order = ["free", *plans.BUYABLE]
     inr = lambda k: f"₹{P[k]['price']:,}"
     usd = lambda k: f"${U[k][0]}"
     yr = lambda k: f"₹{P[k]['yearly']:,}" if P[k]["yearly"] else "–"
@@ -618,7 +618,7 @@ def pricing_sections():
     save = ("<p>Yearly plans cost about 10 months' price for 12 months: " + ", ".join(f"{P[k]['name']} {yr(k)}" for k in order[1:])
             + " a year. Need one more Instagram account on Creator or Pro? It's "
             f"₹{plans.EXTRA_ACCOUNT['price']} a month. More AI replies on any paid plan: {plans.AI_TOPUP['replies']:,} for ₹{plans.AI_TOPUP['price']}.</p>")
-    sell = ("<p>Selling products, 1:1 calls, events or courses through " + BRAND + " costs <b>5% + GST per sale</b> on Free, Starter and Creator, "
+    sell = ("<p>Selling products, 1:1 calls, events or courses through " + BRAND + " costs <b>5% + GST per sale</b> on Free and Creator, "
             "and <b>2% + GST</b> (plus the payment gateway's charge) on Pro and Agency. Buyers pay with UPI or card, and your share goes "
             "to your bank account, usually the next working day. Links to your own payment page (Razorpay, Instamojo, Gumroad, "
             "SuperProfile) have no " + BRAND + " fee, and sales tracking still shows which reel made the sale.</p>")
@@ -633,8 +633,8 @@ def pricing_sections():
 def pricing_page():
     P = plans.PLANS
     page = {**seo.PRICING, "kind": "pricing",
-            "answer": f"{BRAND} has a free plan with {P['free']['monthly_dms']:,} DMs a month. Paid plans are Starter ₹{P['starter']['price']}, "
-                      f"Creator ₹{P['creator']['price']} (no monthly DM limit, 300 AI replies), Pro ₹{P['pro']['price']} (3 accounts, Claude) "
+            "answer": f"{BRAND} has a free plan with {P['free']['monthly_dms']:,} DMs a month. Paid plans are "
+                      f"Creator ₹{P['creator']['price']} (follow to unlock, no monthly DM limit, 300 AI replies), Pro ₹{P['pro']['price']} (3 accounts, Claude) "
                       f"and Agency ₹{P['agency']['price']:,} (10 accounts) a month, taxes included, or about 2 months free when paid yearly.",
             "sections": pricing_sections(),
             "extra_schema": [{"@context": "https://schema.org", "@type": "Product", "name": f"{BRAND} Instagram DM automation",
@@ -743,11 +743,10 @@ def llms_txt():
            "no Instagram password needed.", "",
            "## Pricing (monthly)",
            f"- Free: ₹0 / $0, {p['free']['monthly_dms']:,} DMs a month, 25 AI replies to try",
-           f"- Starter: ₹{p['starter']['price']} / ${plans.USD['starter'][0]}, 3,000 DMs, follow to unlock, email and WhatsApp capture, story replies",
-           f"- Creator: ₹{p['creator']['price']} / ${plans.USD['creator'][0]}, unlimited DMs, 300 AI replies, Lead Qualifier agent, course extras (US$ price, GST, bump offers), course emails",
+           f"- Creator: ₹{p['creator']['price']} / ${plans.USD['creator'][0]}, unlimited DMs, follow to unlock, email and WhatsApp capture, story replies, 300 AI replies, Lead Qualifier agent, course extras (US$ price, GST, bump offers), course emails",
            f"- Pro: ₹{p['pro']['price']} / ${plans.USD['pro'][0]}, 3 Instagram accounts, 2,000 AI replies, Connect Claude (MCP), Brand Collab agent, course video upload, no ReplyInbox branding",
            f"- Agency: ₹{p['agency']['price']:,} / ${plans.USD['agency'][0]}, 10 accounts, 10,000 AI replies, one Claude link for every account",
-           "- Selling through ReplyInbox: 5% + GST per sale on Free, Starter and Creator; 2% + GST (plus the payment gateway's charge) on Pro and Agency.", "",
+           "- Selling through ReplyInbox: 5% + GST per sale on Free and Creator; 2% + GST (plus the payment gateway's charge) on Pro and Agency.", "",
            "## Topics"]
     for k, pil in seo.PILLARS.items():
         out += ["", f"### [{fill(pil['title'])}]({u}/{k})", fill(pil["answer"])]
@@ -813,7 +812,7 @@ def api_invited_by():
 
 @app.get("/app/refer")
 def refer_page():
-    return render_app("refer.html", "refer", starter_price=plans.PLANS["starter"]["price"])
+    return render_app("refer.html", "refer")
 
 
 def refer_user():
@@ -1467,7 +1466,7 @@ def api_billing():
     if not user:
         return jsonify(error="Only the account owner can see billing."), 403
     st = billing.status(user)
-    st["quotes"] = {p: {per: billing.quote(user, p, per) for per in billing.DAYS} for p in plans.PAID}
+    st["quotes"] = {p: {per: billing.quote(user, p, per) for per in billing.DAYS} for p in plans.BUYABLE}
     return jsonify(st)
 
 

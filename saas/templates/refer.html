@@ -31,10 +31,10 @@
 <section class="card"><h2>Refer & earn</h2><p class="muted" style="margin:6px 0 0">Only the account owner can see referrals and earnings.</p></section>
 {% else %}
 <section class="card hero">
-  <h2>Invite creators. Earn free months and 20% of what they pay.</h2>
+  <h2>Invite creators. Earn free months, and 20% when they go yearly.</h2>
   <div class="rules">
-    <div class="rule"><span class="n">10</span><div><b>sign-ups = 1 month of Starter free</b><div class="muted small">Every 10 creators who join and connect Instagram. Already on a paid plan? You get ₹{{ starter_price }} in earnings instead.</div></div></div>
-    <div class="rule"><span class="n">20%</span><div><b>of every payment they make</b><div class="muted small">For their first 12 months on any paid plan. Withdraw to UPI from ₹500.</div></div></div>
+    <div class="rule"><span class="n">10</span><div><b>sign-ups = 1 month of Creator free</b><div class="muted small">Every 10 creators who join and connect Instagram. Already on a paid plan? The free month starts when your plan ends.</div></div></div>
+    <div class="rule"><span class="n">20%</span><div><b>of every yearly plan they buy</b><div class="muted small">When someone you invited pays for a year of any plan (within 12 months of joining). Monthly plans don't earn money. Withdraw to UPI from ₹500.</div></div></div>
   </div>
   <div class="copy"><input id="link" type="text" readonly aria-label="Your invite link">
     <button class="btn" type="button" id="copy">Copy link</button>
@@ -95,8 +95,8 @@ function draw() {
     .map(([v, l]) => `<div class="card stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
   const done = R.per_month - R.to_next;
   $("barFill").style.width = (done / R.per_month * 100) + "%";
-  $("barText").innerHTML = `<b>${done} of ${R.per_month}</b> sign-ups · ${R.to_next} more for your next free month of Starter` +
-    (R.bonus_until ? ` · Free Starter active until <b>${esc(day(R.bonus_until))}</b>` : "");
+  $("barText").innerHTML = `<b>${done} of ${R.per_month}</b> sign-ups · ${R.to_next} more for your next free month of Creator` +
+    (R.bonus_until ? ` · Free Creator until <b>${esc(day(R.bonus_until))}</b>` : "");
   $("upi").value = R.upi || "";
   $("avail").className = `badge ${R.available >= R.payout_min ? "on" : ""}`; $("avail").textContent = `₹${fmt(R.available)} available`;
   $("withdraw").disabled = R.available < R.payout_min || !R.upi;
@@ -114,7 +114,7 @@ function draw() {
 }
 let ps = "pending";
 const PS_HELP = {pending: "Joined with your link and connected Instagram, but not on a paid plan yet. You earn when they buy one.",
-  active: "On a paid plan right now: you earn 20% of what they pay in their first 12 months.", churned: "Paid before, but their plan has ended."};
+  active: "On a paid plan right now: you earn 20% when they pay for a yearly plan.", churned: "Paid before, but their plan has ended."};
 function drawPeople() {
   document.querySelectorAll("[data-ps]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.ps === ps);
     b.textContent = b.textContent.replace(/ \(\d+\)$/, "") + ` (${R.people.filter(p => p.status === b.dataset.ps).length})`; });

@@ -3,9 +3,11 @@
 A creator shares replyinbox.in/r/<their Instagram username>. A referral counts once the invited person signs in
 and connects their first Instagram account (so throwaway emails don't count).
 
-- Every SIGNUPS_PER_MONTH referrals: the referrer gets 1 month of Starter free. If they already pay for a plan,
-  that month's Starter price is added to their earnings instead.
-- Every payment a referred login makes in its first WINDOW_DAYS: the referrer earns COMMISSION_PCT of it.
+- Every SIGNUPS_PER_MONTH referrals: the referrer gets 1 month of Creator free (no money). If they're on a paid plan
+  now, the free month starts when that plan ends.
+- A referred login buys a yearly plan (within WINDOW_DAYS of joining): the referrer earns COMMISSION_PCT of it.
+  Monthly payments earn nothing. (Until Dec 2026 every payment earned it and 10 sign-ups paid a Starter month's
+  price to paying referrers; what was earned then stays in their balance.)
 - Earnings are paid out by UPI on request (at least PAYOUT_MIN); the team marks payouts paid on /owner.
 
 Stored on the user (s:u:<id>): referred_by, referred_at (on the invited login); ref_signups, ref_months,
@@ -16,12 +18,12 @@ import re
 import secrets
 import time
 
-import plans
 import store
 import users
 
 SIGNUPS_PER_MONTH = 10
-BONUS_PLAN = "starter"
+BONUS_PLAN = "creator"
+COMMISSION_PERIODS = ("year",)  # only yearly plans earn the referrer money
 BONUS_DAYS = 30
 COMMISSION_PCT = 20
 WINDOW_DAYS = 365
@@ -60,23 +62,22 @@ def record_signup(user, code, username=""):
 
 
 def _grant_month(ref):
-    """One free month of Starter, or its price as earnings when the referrer already pays for a plan."""
+    """One free month of Creator. On a paid plan now, it's lined up to start when that plan ends."""
     now = time.time()
     ref["ref_months"] = int(ref.get("ref_months") or 0) + 1
-    if users.current_plan(ref) == "free":
-        ref["bonus_until"] = int(max(now, ref.get("bonus_until") or 0) + BONUS_DAYS * 86400)
-        users.save(ref)
-        users.sync_plan(ref)
-    else:
-        price = plans.PLANS[BONUS_PLAN]["price"]
-        ref.setdefault("earnings", []).insert(0, {"id": "bonus_" + secrets.token_hex(4), "kind": "bonus", "amount": 0,
-                                                  "commission": price, "plan": BONUS_PLAN, "at": int(now),
-                                                  "from": f"{SIGNUPS_PER_MONTH} sign-ups"})
+    start = now
+    if users.current_plan(ref) != "free" and ref.get("plan_until"):
+        start = max(start, ref["plan_until"])
+    ref["bonus_until"] = int(max(start, ref.get("bonus_until") or 0) + BONUS_DAYS * 86400)
+    users.save(ref)
+    users.sync_plan(ref)
 
 
 def on_payment(user, order):
     """Called once per paid order (billing.activate). Credits the referrer's commission."""
     ref_id = user.get("referred_by")
+    if order.get("period", "month") not in COMMISSION_PERIODS:
+        return None  # monthly plans don't earn the referrer money
     if not ref_id or time.time() - (user.get("referred_at") or 0) > WINDOW_DAYS * 86400:
         return None
     ref = users.get(ref_id)

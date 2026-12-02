@@ -53,7 +53,7 @@ FEATURES = {
         ],
         "faq": [
             ("Can Instagram see that I use a follow gate?", "It runs on the official API with normal DMs and buttons, so it is within Instagram's rules."),
-            ("Which plan includes follow to unlock?", "Starter and above."),
+            ("Which plan includes follow to unlock?", "Creator (₹199 / $9 a month) and above."),
         ],
     },
     "ai-dm-agent": {
@@ -174,7 +174,7 @@ COMPARE = {
         "them": ["Instagram and WhatsApp automation, CRM and Shopify plans", "Creator ₹249 (comment-to-DM only)",
                  "Pro ₹499; AI replies bought as credits", "Extra Instagram account ₹249 a month"],
         "us": ["Creator ₹199 with story replies, follow-ups, broadcast", "AI replies included in the plan",
-               "Pro ₹499 with 3 accounts and 2,000 AI replies", "Extra account ₹149 a month"],
+               "Pro ₹599 with 3 accounts and 2,000 AI replies", "Extra account ₹149 a month"],
         "choose_them": "you need WhatsApp campaigns and a CRM together with Instagram.",
         "choose_us": "Instagram is your main channel and you want more included for less.",
     },
@@ -285,7 +285,7 @@ COMPARE.update({
         "description": "{brand} vs ReplyRush: free plan, DM limits, follow gate, AI replies and pricing compared.",
         "answer": "ReplyRush prices by DM volume: a free plan of about 1,500 DMs a month (follow gate, comment replies and email "
                   "capture are on paid plans), then about $10 for 7,500 DMs and $25 for 40,000. {brand} gives 1,000 free DMs and "
-                  "unlimited DMs from ₹199 / $9, with the follow gate from Starter and AI replies on Creator.",
+                  "unlimited DMs from ₹199 / $9, with the follow gate and AI replies on Creator.",
         "them": ["Generous free DM count (about 1,500 a month)", "Paid plans capped by DM volume", "Instagram and Facebook",
                  "Follow gate and email capture on paid plans"],
         "us": ["No DM cap on Creator and above", "AI replies included", "Follow-ups, menus, broadcast", "Sales tracking per reel"],
@@ -1272,11 +1272,11 @@ def all_paths():
 PRICING = {
     "title": "Pricing: Instagram DM automation plans in ₹ and $",
     "h1": "{brand} pricing: Instagram DM automation from ₹0",
-    "description": "{brand} plans: Free (1,000 DMs a month), Starter ₹149, Creator ₹199, Pro ₹599 and Agency ₹2,000. Prices in ₹ and $, taxes included.",
+    "description": "{brand} plans: Free (1,000 DMs a month), Creator ₹199, Pro ₹599 and Agency ₹2,000. Prices in ₹ and $, taxes included.",
     "choose": [
         ("Free", "You're testing comment-to-DM on a few reels. 1,000 DMs a month is enough for most accounts under 10k followers."),
-        ("Starter", "You want followers and leads, not just link clicks: follow to unlock, email and WhatsApp capture, and story reply automations."),
-        ("Creator", "Your reels regularly go past 1,000 comments, or you sell products and courses and want AI replies and the Lead Qualifier agent."),
+        ("Creator", "You want followers and leads, not just link clicks: follow to unlock, email and WhatsApp capture, story reply "
+         "automations, no monthly DM limit, AI replies and the Lead Qualifier agent."),
         ("Pro", "Instagram is your full-time business: 3 accounts, 2,000 AI replies, run everything from Claude (MCP), and only 2% per sale."),
         ("Agency", "You manage 10 creator or brand accounts and want one Claude link and one bill for all of them."),
     ],
@@ -1284,14 +1284,14 @@ PRICING = {
         ("Is there a free plan?", "Yes. The Free plan is ₹0 forever with 1,000 DMs a month, comment-to-DM on every reel and post, keyword DMs, "
          "Live comment automation, a link in bio page and 25 AI replies to try the AI agent. No card is needed."),
         ("Are taxes included in the price?", "Yes. Plan prices in ₹ include GST. Prices in $ are for buyers outside India."),
-        ("Can I pay yearly?", "Yes. Yearly plans cost about 10 months' price for 12 months: Starter ₹1,499, Creator ₹1,999, Pro ₹5,999 and Agency ₹19,999 a year."),
-        ("What fee do you take when I sell through {brand}?", "5% + GST per sale on Free, Starter and Creator; 2% + GST (plus the payment "
+        ("Can I pay yearly?", "Yes. Yearly plans cost about 10 months' price for 12 months: Creator ₹1,999, Pro ₹5,999 and Agency ₹19,999 a year."),
+        ("What fee do you take when I sell through {brand}?", "5% + GST per sale on Free and Creator; 2% + GST (plus the payment "
          "gateway's charge) on Pro and Agency. Sales on your own payment page (Razorpay, Instamojo, Gumroad, SuperProfile) have no {brand} fee."),
         ("What does \"no monthly DM limit\" mean?", "Creator, Pro and Agency have no {brand} cap on DMs (fair use). Instagram's own limits still "
          "apply: one private reply per comment within 7 days, and hourly limits on very busy reels."),
         ("Can I change or cancel my plan?", "Yes, any time from Plan & billing. Everything you set up stays when you upgrade or downgrade."),
         ("How does this compare with ManyChat?", "ManyChat prices by active contacts (from about $17 a month, rising as your audience grows). "
-         "{brand} has flat plans from ₹149, with AI replies included from Creator up."),
+         "{brand} has flat plans from ₹199 (Creator), with AI replies included."),
     ],
 }
 

@@ -175,7 +175,7 @@ def current_plan(user):
 
 
 def sync_plan(user):
-    """Copies the login's plan (and any free Starter months from referrals) to each of its Instagram accounts."""
+    """Copies the login's plan (and any free Creator months from referrals) to each of its Instagram accounts."""
     for acc in accounts(user):
         want = (user["plan"], user.get("plan_until"), user.get("bonus_until"))
         if (acc.get("plan"), acc.get("plan_until"), acc.get("starter_until")) != want:

@@ -53,7 +53,7 @@ def test_mode():
 
 
 def price(plan, period):
-    if plan not in plans.PAID or period not in DAYS:
+    if plan not in plans.BUYABLE or period not in DAYS:
         raise BillingError("Pick a plan and monthly or yearly.")
     p = plans.PLANS[plan]
     return p["price"] if period == "month" else p["yearly"]
@@ -188,7 +188,7 @@ def status(user):
             "manual": user.get("plan") in plans.PAID and not until, "payments": user.get("payments", [])[:20],
             "ready": ready(), "test": test_mode(),
             "plans": {k: {"name": v["name"], "month": v["price"], "year": v["yearly"], "accounts": v["accounts"],
-                          "ai_replies": v["ai_replies"], "monthly_dms": v["monthly_dms"]} for k, v in plans.PLANS.items() if k in plans.PAID}}
+                          "ai_replies": v["ai_replies"], "monthly_dms": v["monthly_dms"]} for k, v in plans.PLANS.items() if k in plans.BUYABLE}}
 
 
 def receipt(user, order_id):
