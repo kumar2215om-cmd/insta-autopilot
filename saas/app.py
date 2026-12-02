@@ -170,7 +170,7 @@ def public_account(acc):
 # Sections of the creator app. Core ones are always on; the rest can be switched off on the Apps page.
 SECTIONS = [
     ("home", "/app", "Home", True), ("automations", "/app/automations", "Auto DM", True),
-    ("inbox", "/app/inbox", "AI Inbox", False), ("agents", "/app/agents", "AI agents", False), ("activity", "/app/activity", "Activity", True),
+    ("inbox", "/app/inbox", "AI Inbox", False), ("agents", "/app/agents", "AI agents", False), ("ai", "/app/ai", "Connect AI", True), ("activity", "/app/activity", "Activity", True),
     ("sales", "/app/sales", "Sales", True), ("payments", "/app/payments", "Payments", False), ("shop", "/app/products", "Store", False), ("courses", "/app/courses", "Courses", False), ("plan", "/app/plan", "Content plan", False), ("youtube", "/app/youtube", "YouTube", False),
     ("report", "/app/report", "Reel report", False), ("links", "/app/links", "Link in bio", False), ("files", "/app/files", "Files", False),
     ("contacts", "/app/leads", "Leads", False), ("giveaway", "/app/giveaway", "Giveaway", False), ("apps", "/app/apps", "Apps", True),
@@ -608,7 +608,7 @@ def pricing_sections():
             ("Brand Collab agent (brand DMs a month)", lambda k: lim(k, "brand_agent")),
             ("Automatic course emails a month", lambda k: lim(k, "course_emails")),
             ("Course video upload", lambda k: f"{P[k]['video_gb']} GB" if P[k].get("video_gb") else "–"),
-            ("Connect Claude (MCP)", lambda k: yes(k, "mcp")),
+            ("Connect AI: ChatGPT, Claude (MCP)", lambda k: yes(k, "mcp")),
             ("Team members", lambda k: lim(k, "team")),
             ("Fee per sale through " + BRAND, lambda k: "2% + GST" if k in ("pro", "agency") else "5% + GST")]
     table = ("<div class=\"scroll\"><table><thead><tr><th>Plan</th>" + "".join(f"<th>{P[k]['name']}</th>" for k in order) + "</tr></thead><tbody>"
@@ -745,7 +745,7 @@ def llms_txt():
            "## Pricing (monthly)",
            f"- Free: ₹0 / $0, {p['free']['monthly_dms']:,} DMs a month, 25 AI replies to try",
            f"- Creator: ₹{p['creator']['price']} / ${plans.USD['creator'][0]}, unlimited DMs, follow to unlock, email and WhatsApp capture, story replies, 300 AI replies, Lead Qualifier agent, course extras (US$ price, GST, bump offers), course emails",
-           f"- Pro: ₹{p['pro']['price']} / ${plans.USD['pro'][0]}, 3 Instagram accounts, 2,000 AI replies, Connect Claude (MCP), Brand Collab agent, course video upload, no ReplyInbox branding",
+           f"- Pro: ₹{p['pro']['price']} / ${plans.USD['pro'][0]}, 3 Instagram accounts, 2,000 AI replies, Connect AI (ChatGPT, Claude and other MCP apps), Brand Collab agent, course video upload, no ReplyInbox branding",
            f"- Agency: ₹{p['agency']['price']:,} / ${plans.USD['agency'][0]}, 10 accounts, 10,000 AI replies, one Claude link for every account",
            "- Selling through ReplyInbox: 5% + GST per sale on Free and Creator; 2% + GST (plus the payment gateway's charge) on Pro and Agency.", "",
            "## Topics"]
@@ -880,6 +880,12 @@ def giveaway_page():
 @app.get("/app/apps")
 def apps_page():
     return render_app("apps.html", "apps")
+
+
+@app.get("/app/ai")
+def ai_page():
+    """Connect AI: one MCP link for ChatGPT, Claude, Cursor and any other MCP app."""
+    return render_app("ai.html", "ai")
 
 
 @app.get("/app/settings")
@@ -4052,13 +4058,13 @@ def mcp_services():
 def mcp_endpoint():
     acc, read_only = mcp_account()
     if not acc:
-        return jsonify(error=f"Missing or wrong key. Create a new Claude link in your {BRAND} dashboard."), 401
+        return jsonify(error=f"Missing or wrong key. Create a new AI link in your {BRAND} dashboard → Connect AI."), 401
     k = f"s:mcprate:{acc['id']}:{int(time.time() // 60)}"
     if (store.redis("INCR", k) or 0) > 240:
         return jsonify(error="Too many requests. Wait a minute."), 429
     store.redis("EXPIRE", k, 120)
     if not plans.has(acc, "mcp"):
-        return jsonify(error=f"Connect Claude is on the {plans.needs('mcp')} plan and up. Upgrade in your {BRAND} dashboard → Plan & billing."), 403
+        return jsonify(error=f"Connect AI is on the {plans.needs('mcp')} plan and up. Upgrade in your {BRAND} dashboard → Plan & billing."), 403
     if request.method != "POST":
         return "", 405, {"Allow": "POST"}
     owner = users.owner_of(acc)

@@ -1,0 +1,151 @@
+{% extends "_base.html" %}
+{% block title %}Connect AI{% endblock %}
+{% block heading %}Connect AI{% endblock %}
+{% block head %}
+<style>
+  .copy { display:flex; gap:8px; }
+  .copy input, .copy textarea { flex:1; min-width:0; font:500 13px var(--mono); }
+  .copy textarea { min-height:132px; resize:vertical; }
+  .tools { display:grid; gap:10px; margin-top:6px; }
+  details.tool { background:var(--card, #fff); border:1px solid var(--line); border-radius:14px; padding:12px 16px; }
+  details.tool > summary { cursor:pointer; font-weight:700; display:flex; align-items:center; gap:10px; list-style:none; }
+  details.tool > summary::-webkit-details-marker { display:none; }
+  details.tool > summary::after { content:"▸"; margin-left:auto; color:var(--muted); transition:transform .15s; }
+  details.tool[open] > summary::after { transform:rotate(90deg); }
+  details.tool ol { margin:10px 0 6px; padding-left:20px; }
+  details.tool li { margin:5px 0; }
+  .logo { width:28px; height:28px; border-radius:8px; display:inline-grid; place-items:center; font-size:15px; flex:none; background:var(--soft, #eef); }
+  .ex { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .ex span { background:var(--soft, #eef); border-radius:99px; padding:5px 12px; font-size:13px; }
+  .ph { color:var(--muted); }
+  @media (prefers-reduced-motion: reduce) { details.tool > summary::after { transition:none; } }
+</style>
+{% endblock %}
+{% block content %}
+{% if role != "owner" %}
+<section class="card"><p class="muted">Only the account owner can connect AI tools.</p></section>
+{% else %}
+<section class="card">
+  <div class="row"><h2 style="margin-right:auto">Run {{ brand }} from ChatGPT, Claude or any AI tool <span id="mcpLock"></span></h2><span class="badge" id="mcpStatus">not connected</span></div>
+  <p class="muted small" style="margin:6px 0 10px">One private link connects {{ brand }} to any AI app that supports <b>MCP</b> (the standard way AI apps use other apps):
+    ChatGPT, Claude, Cursor, Gemini CLI, n8n and more. Then just ask. The AI can see and run your automations, Store, Courses, Leads,
+    Payments, link in bio and AI agents. Every change shows up in Activity, and <b>"undo that"</b> puts it back.</p>
+  <div class="ex" aria-label="Things you can ask">
+    <span>"Which reel made the most money this week?"</span><span>"Set up my next reel: keyword PROMPTS, ask for WhatsApp"</span>
+    <span>"Draft replies for the chats waiting for me"</span><span>"Remind everyone who left a cart this week"</span>
+    <span>"Build a 5-module course at ₹799"</span><span>"Plan my launch on Friday"</span>
+  </div>
+  {% if acc.plan_view and acc.plan_view.has.mcp_multi %}<p class="small" style="margin:10px 0 0"><b>Agency:</b> one link manages every Instagram account on your login: just say which account.</p>{% endif %}
+  <div class="row small" role="radiogroup" aria-label="What the AI may do" style="margin:14px 0 10px">
+    <label><input type="radio" name="mcpMode" value="full" checked> <b>Full access</b>: look, change and send (asks you first)</label>
+    <label><input type="radio" name="mcpMode" value="read"> <b>Read-only</b>: look and advise, never change or send</label>
+  </div>
+  <div class="row"><button class="btn sm" type="button" id="mcpNew">Create AI link</button><button class="btn danger sm" type="button" id="mcpOff">Disconnect all AI tools</button></div>
+  <div id="mcpOut" hidden>
+    <p class="small" style="margin:14px 0 8px"><b>Copy it now:</b> it's shown only once and works like a password. Creating a new link turns off the old one in every AI tool.</p>
+    <div style="display:grid; gap:10px">
+      <div><label class="f" for="mcpUrl">Connector URL (key included): for ChatGPT and Claude</label><div class="copy"><input id="mcpUrl" type="text" readonly><button class="btn ghost sm" type="button" data-copy="mcpUrl">Copy</button></div></div>
+      <div><label class="f" for="mcpHdr">Or server URL <code id="mcpEndpoint"></code> with this header: <code>Authorization</code></label><div class="copy"><input id="mcpHdr" type="text" readonly><button class="btn ghost sm" type="button" data-copy="mcpHdr">Copy</button></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Set it up in your AI app</h2>
+  <p class="muted small" style="margin:6px 0 10px">Create the link above first; the steps below fill in with it. Menu names change now and then: look for <b>Connectors</b> or <b>MCP</b>.</p>
+  <div class="tools">
+    <details class="tool" open><summary><span class="logo" aria-hidden="true">💬</span>ChatGPT</summary>
+      <ol class="small">
+        <li>In ChatGPT open <b>Settings → Apps &amp; Connectors → Advanced settings</b> and turn on <b>Developer mode</b> (Plus, Pro, Business and Enterprise plans).</li>
+        <li>Back in <b>Apps &amp; Connectors</b>, click <b>Create</b>. Name: <code>{{ brand }}</code>.</li>
+        <li><b>MCP server URL</b>: paste the <b>Connector URL</b> <span class="ph" data-fill="url">(create the link above)</span>.</li>
+        <li><b>Authentication</b>: <b>No authentication</b> (the key is inside the URL). Tick "I trust this application" and click <b>Create</b>.</li>
+        <li>In a new chat, click <b>+</b> → <b>Developer mode</b> and pick <b>{{ brand }}</b>. Ask: <i>"How did my reels do this week?"</i></li>
+      </ol>
+    </details>
+    <details class="tool"><summary><span class="logo" aria-hidden="true">✦</span>Claude (claude.ai, desktop and phone apps)</summary>
+      <ol class="small">
+        <li>Open <b>Settings → Connectors → Add custom connector</b>.</li>
+        <li>Name: <code>{{ brand }}</code>. URL: paste the <b>Connector URL</b> <span class="ph" data-fill="url">(create the link above)</span>. Click <b>Add</b>.</li>
+        <li>In a chat, open the tools menu and switch <b>{{ brand }}</b> on. Ready-made prompts are under <b>+</b>: Weekly review, Launch a product, Build a course, Recover abandoned carts, Reply to brand deals, Set up a reel, Health check, Catch up on DMs.</li>
+      </ol>
+    </details>
+    <details class="tool"><summary><span class="logo" aria-hidden="true">⌘</span>Claude Code</summary>
+      <p class="small" style="margin:10px 0 6px">Run this in your terminal:</p>
+      <div class="copy"><input id="cmdClaude" type="text" readonly value="claude mcp add --transport http replyinbox YOUR_SERVER_URL --header &quot;Authorization: Bearer YOUR_KEY&quot;"><button class="btn ghost sm" type="button" data-copy="cmdClaude">Copy</button></div>
+    </details>
+    <details class="tool"><summary><span class="logo" aria-hidden="true">▶</span>Cursor, VS Code, Windsurf and other MCP apps</summary>
+      <p class="small" style="margin:10px 0 6px">Add this to the app's MCP settings (Cursor: <code>~/.cursor/mcp.json</code>; VS Code: <b>MCP: Add Server → HTTP</b>; Windsurf: <code>mcp_config.json</code>):</p>
+      <div class="copy"><textarea id="cfgJson" readonly></textarea><button class="btn ghost sm" type="button" data-copy="cfgJson">Copy</button></div>
+    </details>
+    <details class="tool"><summary><span class="logo" aria-hidden="true">✧</span>Gemini CLI</summary>
+      <p class="small" style="margin:10px 0 6px">Add this to <code>~/.gemini/settings.json</code>:</p>
+      <div class="copy"><textarea id="cfgGemini" readonly></textarea><button class="btn ghost sm" type="button" data-copy="cfgGemini">Copy</button></div>
+    </details>
+    <details class="tool"><summary><span class="logo" aria-hidden="true">⚙</span>n8n, Make, Zapier and automation tools</summary>
+      <ol class="small">
+        <li>Add an <b>MCP Client</b> tool or step (in n8n: the <b>MCP Client Tool</b> node on an AI Agent).</li>
+        <li>Endpoint / server URL: <span class="ph" data-fill="endpoint">your server URL</span>. Transport: <b>HTTP Streamable</b>.</li>
+        <li>Authentication: a <b>header</b> named <code>Authorization</code> with the value from the header box above. If the tool has no header option, use the Connector URL instead.</li>
+      </ol>
+    </details>
+    <details class="tool"><summary><span class="logo" aria-hidden="true">⇄</span>Apps that only run local MCP servers</summary>
+      <p class="small" style="margin:10px 0 6px">Use the <code>mcp-remote</code> bridge (needs Node.js) as the server command:</p>
+      <div class="copy"><input id="cmdRemote" type="text" readonly value="npx -y mcp-remote YOUR_SERVER_URL --header &quot;Authorization: Bearer YOUR_KEY&quot;"><button class="btn ghost sm" type="button" data-copy="cmdRemote">Copy</button></div>
+    </details>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Safe by design</h2>
+  <ul class="small muted" style="margin:8px 0 0; padding-left:20px">
+    <li>The link only works for your account. Anyone with it can use your account, so keep it private like a password.</li>
+    <li><b>Read-only</b> links can look and advise but never change or send anything.</li>
+    <li>On full access the AI asks before anything that sends DMs or deletes, and "undo that" reverts its last changes.</li>
+    <li>Lost the link or done with a tool? <b>Disconnect all AI tools</b>, then create a new link for the ones you still use.</li>
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+function setBadge(el, on, yes, no) { el.className = "badge" + (on ? " on" : ""); el.textContent = on ? yes : no; }
+function fill(endpoint, key, url) {
+  const ep = endpoint || "YOUR_SERVER_URL", k = key || "YOUR_KEY";
+  $("cmdClaude").value = `claude mcp add --transport http replyinbox ${ep} --header "Authorization: Bearer ${k}"`;
+  $("cmdRemote").value = `npx -y mcp-remote ${ep} --header "Authorization: Bearer ${k}"`;
+  $("cfgJson").value = JSON.stringify({mcpServers: {replyinbox: {url: ep, headers: {Authorization: `Bearer ${k}`}}}}, null, 2);
+  $("cfgGemini").value = JSON.stringify({mcpServers: {replyinbox: {httpUrl: ep, headers: {Authorization: `Bearer ${k}`}}}}, null, 2);
+  document.querySelectorAll("[data-fill]").forEach(el => {
+    const v = el.dataset.fill === "url" ? url : endpoint;
+    if (v) { el.textContent = v; el.classList.remove("ph"); el.style.wordBreak = "break-all"; }
+  });
+}
+if ($("mcpNew")) {
+  fill(location.origin + "/mcp", "", "");
+  $("mcpLock").innerHTML = lockBadge("mcp");
+  api("/api/mcp-key").then(d => setBadge($("mcpStatus"), d.active, d.read_only ? "read-only link" : "link active", "not connected")).catch(() => {});
+  $("mcpNew").onclick = async () => {
+    if ($("mcpStatus").classList.contains("on") && $("mcpNew").dataset.sure !== "1") {
+      $("mcpNew").dataset.sure = "1"; $("mcpNew").textContent = "Click again: the old link stops working"; return;
+    }
+    $("mcpNew").dataset.sure = ""; $("mcpNew").textContent = "Create AI link";
+    let d; try { d = await api("/api/mcp-key", {method: "POST", body: JSON.stringify({read_only: document.querySelector("[name=mcpMode]:checked").value === "read"})}); } catch (err) { return; }
+    $("mcpUrl").value = d.url; $("mcpHdr").value = "Bearer " + d.key; $("mcpEndpoint").textContent = d.endpoint;
+    fill(d.endpoint, d.key, d.url);
+    $("mcpOut").hidden = false; setBadge($("mcpStatus"), true, d.read_only ? "read-only link" : "link active", "not connected");
+  };
+  $("mcpOff").onclick = async () => {
+    if (!confirm("Disconnect every AI tool using your link?")) return;
+    await api("/api/mcp-key", {method: "DELETE", body: "{}"}); $("mcpOut").hidden = true;
+    fill(location.origin + "/mcp", "", ""); setBadge($("mcpStatus"), false, "", "not connected"); toast("AI tools disconnected");
+  };
+  document.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    const el = $(b.dataset.copy);
+    try { await navigator.clipboard.writeText(el.value); } catch (e) { el.select(); document.execCommand("copy"); }
+    b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1500);
+  });
+}
+loadBanners();
+</script>
+{% endblock %}
