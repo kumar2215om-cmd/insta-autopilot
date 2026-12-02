@@ -669,8 +669,10 @@ def handle_dm_text(acc, igsid, text, mid=""):
         return
     key, rule = dm_keyword_match(store.load_rules(acc["id"]).get("reels", {}), text)
     if not rule:
-        if not send_welcome(acc, igsid):
-            handle_ai_dm(acc, igsid, text, mid)
+        # the first DM ever gets the welcome message; it still goes to the inbox and the agents (a brand's first
+        # message is usually the offer), only the AI doesn't answer on top of the welcome
+        welcomed = send_welcome(acc, igsid)
+        handle_ai_dm(acc, igsid, text, mid, answer=not welcomed)
         return
     if not store.claim(f"s:seen:{acc['id']}:dm:{igsid}:{key}:{int(time.time() // 600)}"):
         return
@@ -715,7 +717,7 @@ def handle_story_mention(acc, igsid):
         store.count(acc["id"], "story_mentions")
 
 
-def handle_ai_dm(acc, igsid, text, mid=""):
+def handle_ai_dm(acc, igsid, text, mid="", answer=True):
     """The AI DM agent: answers from the creator's products, links and FAQ, or hands the chat to them."""
     s = ai_agent.settings(acc)
     import agents
@@ -734,6 +736,8 @@ def handle_ai_dm(acc, igsid, text, mid=""):
     agents.on_fan_message(acc, igsid, username, text, send=lambda t: ig.send_dm({"id": igsid}, {"text": t}))
     if not s["enabled"]:
         return  # only the agents (lead qualifier, brand collab) read this chat
+    if not answer:
+        return  # the welcome message was the reply this time
     if thread.get("status") == "you":
         return  # the creator took over this chat
     who = username or igsid
