@@ -1,5 +1,10 @@
 """Digital products: creators sell files (PDFs, packs) and get paid straight to their bank, like SuperProfile.
 
+Default since Dec 2026 (Route needs a registered company): the creator connects their OWN Razorpay account on Payments
+(Key ID + Key Secret, secret stored encrypted). Orders are created on their account, Checkout uses their key, the payment is
+checked with their secret, and the money settles to their bank from Razorpay. No fee or transfer. A buyer who closes the page
+after paying is caught by reconcile_own() (no webhook comes from the creator's account). Route below stays for old setups.
+
 Money flow (Razorpay Route): the buyer pays ReplyInbox's Razorpay account; each order carries a transfer of the
 creator's share to the creator's Route "linked account", which Razorpay settles to the creator's bank. ReplyInbox keeps
 its plan fee (plans.platform_fee). Route must be enabled on the Razorpay account (Dashboard → Route).
@@ -47,9 +52,10 @@ def ready():
     return bool(_env("RAZORPAY_KEY_ID") and _env("RAZORPAY_KEY_SECRET"))
 
 
-def _rzp(method, path, body=None):
+def _rzp(method, path, body=None, auth=None):
+    """auth: (key_id, secret) of a creator's own Razorpay account; ReplyInbox's own keys when None."""
     try:
-        r = requests.request(method, API + path, json=body, timeout=25, auth=(_env("RAZORPAY_KEY_ID"), _env("RAZORPAY_KEY_SECRET")))
+        r = requests.request(method, API + path, json=body, timeout=25, auth=auth or (_env("RAZORPAY_KEY_ID"), _env("RAZORPAY_KEY_SECRET")))
     except requests.RequestException:
         raise ShopError("Razorpay didn't answer. Try again in a minute.")
     data = r.json() if r.content else {}
@@ -70,7 +76,148 @@ def payout(user):
 
 
 def can_sell(user):
-    return payout(user).get("status") == "activated"
+    """Buyers can pay: the creator connected their own Razorpay keys, or (older way) has an active Route account."""
+    return bool(own_keys(user)) or (ready() and payout(user).get("status") == "activated")
+
+
+# ---------- the creator's own Razorpay account (keys pasted on Payments) ----------
+# Razorpay Route needs a registered company, so most creators sell through their own Razorpay account instead: they paste
+# its API Key ID and Key Secret, orders are created on their account and the money settles to their bank directly.
+# ReplyInbox takes no cut of these sales (plans pay for it). The secret is stored encrypted (AES-GCM, key from
+# KEYS_SECRET, else SECRET_KEY) and never sent back to the browser.
+KEY_ID_RE = re.compile(r"^rzp_(live|test)_[A-Za-z0-9]{8,32}$")
+
+
+def _aes():
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    base = _env("KEYS_SECRET") or _env("SECRET_KEY")
+    if not base:
+        raise ShopError("Saving keys isn't set up on the server yet.")
+    return AESGCM(hashlib.sha256(f"replyinbox-rzp|{base}".encode()).digest())
+
+
+def _enc(text):
+    import base64
+    nonce = secrets.token_bytes(12)
+    return base64.urlsafe_b64encode(nonce + _aes().encrypt(nonce, text.encode(), b"rzp")).decode()
+
+
+def _dec(blob):
+    import base64
+    raw = base64.urlsafe_b64decode(blob.encode())
+    return _aes().decrypt(raw[:12], raw[12:], b"rzp").decode()
+
+
+def own_keys(user):
+    """(key_id, secret) of the creator's own Razorpay account, or None."""
+    k = (user or {}).get("rzp") or {}
+    if not k.get("key_id") or not k.get("secret"):
+        return None
+    try:
+        return k["key_id"], _dec(k["secret"])
+    except Exception:
+        return None  # the server's secret changed: the creator connects again
+
+
+def keys_view(user):
+    """What the Payments page shows (never the secret)."""
+    k = (user or {}).get("rzp") or {}
+    if not k.get("key_id"):
+        return {"connected": False}
+    return {"connected": bool(own_keys(user)), "key_id": k["key_id"][:13] + "…" + k["key_id"][-4:], "test": "_test_" in k["key_id"],
+            "at": k.get("at"), "broken": not own_keys(user)}
+
+
+def connect_keys(user, key_id, secret):
+    key_id, secret = str(key_id or "").strip(), str(secret or "").strip()
+    if not KEY_ID_RE.match(key_id):
+        raise ShopError("The Key ID starts with rzp_live_ (or rzp_test_ to try it out). Copy it from Razorpay → Account & Settings → API Keys.")
+    if not re.fullmatch(r"[A-Za-z0-9]{16,64}", secret):
+        raise ShopError("That doesn't look like a Key Secret. It's shown once when you generate the key in Razorpay.")
+    try:
+        r = requests.get(API + "/v1/orders", params={"count": 1}, auth=(key_id, secret), timeout=20)
+    except requests.RequestException:
+        raise ShopError("Razorpay didn't answer. Try again in a minute.")
+    if r.status_code == 401:
+        raise ShopError("Razorpay says these keys are wrong. Check that the Key ID and Key Secret are from the same key.")
+    if not r.ok:
+        raise ShopError(f"Razorpay couldn't check the keys (HTTP {r.status_code}). Try again in a minute.")
+    user["rzp"] = {"key_id": key_id, "secret": _enc(secret), "at": int(time.time())}
+    users.save(user)
+    return keys_view(user)
+
+
+def disconnect_keys(user):
+    user.pop("rzp", None)
+    users.save(user)
+    return keys_view(user)
+
+
+def start_payment(owner, body, transfer=None):
+    """Creates the Razorpay order: on the creator's own account when connected (no transfer, no fee), else on ours with
+    the Route transfer. Returns (order, key_id for Checkout, own)."""
+    own = own_keys(owner)
+    if own:
+        return _rzp("POST", "/v1/orders", body, auth=own), own[0], True
+    if transfer:
+        body = {**body, "transfers": [transfer]}
+    return _rzp("POST", "/v1/orders", body), _env("RAZORPAY_KEY_ID"), False
+
+
+def _order_auth(o):
+    """The keys an order was made with: the creator's own, or ours (None)."""
+    if not o.get("own"):
+        return None
+    keys = own_keys(users.get(o.get("owner")))
+    if not keys:
+        raise ShopError("We couldn't confirm the payment. If money was taken, the access link reaches your email within minutes.")
+    return keys
+
+
+def _capture_if_needed(o, payment_id):
+    """Payments on a creator's account set to manual capture are only authorised: capture them so they aren't refunded."""
+    try:
+        auth = _order_auth(o)
+        p = _rzp("GET", f"/v1/payments/{payment_id}", auth=auth)
+        if p.get("order_id") != o["id"]:
+            raise ShopError("That payment belongs to another order.")
+        if p.get("status") == "authorized":
+            _rzp("POST", f"/v1/payments/{payment_id}/capture", {"amount": p["amount"], "currency": p.get("currency", "INR")}, auth=auth)
+        return p
+    except ShopError:
+        raise
+    except Exception as e:
+        print(f"capture check for {o['id']} failed: {e}")
+        return {}
+
+
+PENDING = "s:ownpending"  # own-account orders waiting for payment: {order_id: created}
+
+
+def reconcile_own(limit=10, now=None):
+    """Delivers own-account orders that were paid but whose buyer closed the page before we heard back (there's no webhook
+    from the creator's Razorpay account). Checks each order for up to 2 days. Returns how many were delivered."""
+    now = now or time.time()
+    done = 0
+    for oid in (store.redis("ZRANGEBYSCORE", PENDING, 0, int(now), "LIMIT", 0, limit) or []):
+        o = store.get_json(f"s:shoporder:{oid}")
+        if not o or o.get("status") == "paid" or o.get("created", 0) < now - 2 * 86400:
+            store.redis("ZREM", PENDING, oid)
+            continue
+        try:
+            items = (_rzp("GET", f"/v1/orders/{oid}/payments", auth=_order_auth(o)) or {}).get("items") or []
+            paid = next((p for p in items if p.get("status") in ("captured", "authorized")), None)
+            if paid:
+                _capture_if_needed(o, paid["id"])
+                fulfil(oid, paid["id"], paid.get("amount"))
+                store.redis("ZREM", PENDING, oid)
+                done += 1
+            else:  # look again later, a bit less often as the order ages
+                store.redis("ZADD", PENDING, int(min(now + 120 + (now - o.get("created", now)) // 4, now + 3 * 3600)), oid)
+        except Exception as e:
+            print(f"reconcile {oid} failed: {e}")
+            store.redis("ZADD", PENDING, int(now + 600), oid)
+    return done
 
 
 def onboard(user, data):
@@ -425,7 +572,7 @@ def split(acc, price):
 
 def create_order(acc, prod, buyer):
     owner = users.owner_of(acc)
-    if not ready() or not owner or not can_sell(owner):
+    if not owner or not can_sell(owner):
         raise ShopError("This product can't be bought right now. Please try again later.")
     import salescap
     if not salescap.open_for_sale(acc):
@@ -459,15 +606,17 @@ def create_order(acc, prod, buyer):
     q = quote(acc["id"], prod, buyer.get("amount"), buyer.get("coupon"), buyer.get("currency") or "INR", bool(buyer.get("bump")))
     usd = q["currency"] == "USD"
     inr = round(q["total"] * _fx()) if usd else q["total"]  # what the sale is worth in rupees
-    s = split(acc, inr)
+    own = bool(own_keys(owner))
+    s = {"creator": inr, "fee": 0} if own else split(acc, inr)  # own account: the whole amount is the creator's
     receipt = "rs_" + secrets.token_hex(6)
     body = {"amount": q["total"] * 100, "currency": q["currency"], "receipt": receipt,
-            "notes": {"kind": "shop", "account": acc["id"], "product": prod["id"]}}
-    if not usd:  # Route transfers are in rupees: dollar payments are transferred once captured (transfer_payment)
-        body["transfers"] = [{"account": payout(owner)["account_id"], "amount": int(round(s["creator"] * 100)), "currency": "INR",
-                              "notes": {"product": prod["title"][:60], "buyer": email[:60]}, "linked_account_notes": ["product"], "on_hold": 0}]
-    order = _rzp("POST", "/v1/orders", body)
-    rec = {"id": order["id"], "acc": acc["id"], "product": prod["id"], "title": prod["title"], "price": inr - q["bump"],
+            "notes": {"kind": "shop", "account": acc["id"], "product": prod["id"], "via": "ReplyInbox"}}
+    transfer = None
+    if not usd and not own:  # Route transfers are in rupees: dollar payments are transferred once captured (transfer_payment)
+        transfer = {"account": payout(owner)["account_id"], "amount": int(round(s["creator"] * 100)), "currency": "INR",
+                    "notes": {"product": prod["title"][:60], "buyer": email[:60]}, "linked_account_notes": ["product"], "on_hold": 0}
+    order, key_id, own = start_payment(owner, body, transfer)
+    rec = {"id": order["id"], "own": own, "owner": owner["id"], "acc": acc["id"], "product": prod["id"], "title": prod["title"], "price": inr - q["bump"],
            "creator_gets": s["creator"], "fee": s["fee"], "email": email, "name": name, "phone": phone, "coupon": q["coupon"], "type": kind,
            "status": "created", "created": int(time.time()), "currency": q["currency"], "amount_minor": q["total"] * 100, "quote": q}
     if q["bump"]:
@@ -479,13 +628,17 @@ def create_order(acc, prod, buyer):
         store.redis("SET", f"s:slothold:{prod['id']}:{slot}", order["id"], "EX", 900)  # held 15 min while they pay
     store.set_json(f"s:shoporder:{order['id']}", rec)
     track_cart(acc["id"], order["id"])
-    return {"key": _env("RAZORPAY_KEY_ID"), "order_id": order["id"], "amount": q["total"] * 100, "currency": q["currency"],
+    if own:
+        store.redis("ZADD", PENDING, int(time.time()) + 120, order["id"])
+    return {"key": key_id, "order_id": order["id"], "amount": q["total"] * 100, "currency": q["currency"],
             "name": prod["title"], "email": email, "phone": phone}
 
 
 def transfer_payment(o, payment_id):
     """Sends the creator's share of a dollar payment (Route transfers are in rupees, so they happen after capture)."""
     key = f"s:shoporder:{o['id']}"
+    if o.get("own"):  # paid into the creator's own Razorpay account: nothing to transfer
+        return o
     try:
         acc = store.load_account(o["acc"]) or {"id": o["acc"]}
         owner = users.owner_of(acc)
@@ -517,6 +670,8 @@ SETTLED = "completed"
 def transfer_status(o):
     """Where the creator's share of a paid order is: completed (in their bank), processing, on_hold or failed.
     Asks Razorpay at most every 30 minutes per order; a completed answer is kept on the order."""
+    if o.get("own") and o.get("payment_id"):
+        return "own"  # in the creator's own Razorpay account; Razorpay settles it to their bank
     if o.get("payout_status") == SETTLED or not o.get("payment_id") or str(o.get("id", "")).startswith("free_"):
         return o.get("payout_status") or (SETTLED if o.get("payment_id") else "")
     cache = f"s:trcache:{o['id']}"
@@ -551,10 +706,17 @@ def is_shop_order(order_id):
 
 
 def verify_checkout(order_id, payment_id, signature):
-    expected = _sign(f"{order_id}|{payment_id}", _env("RAZORPAY_KEY_SECRET"))
+    o = store.get_json(f"s:shoporder:{order_id}") or {}
+    auth = _order_auth(o)  # the order's own keys sign its payments
+    expected = _sign(f"{order_id}|{payment_id}", auth[1] if auth else _env("RAZORPAY_KEY_SECRET"))
     if not signature or not hmac.compare_digest(expected, str(signature)):
         raise ShopError("We couldn't confirm the payment. If money was taken, the download link reaches your email within minutes.")
-    return fulfil(order_id, payment_id)
+    if o.get("own") and o.get("status") != "paid":
+        _capture_if_needed(o, payment_id)
+    o = fulfil(order_id, payment_id)
+    if o.get("own"):
+        store.redis("ZREM", PENDING, order_id)
+    return o
 
 
 def fulfil(order_id, payment_id, paid_amount=None):

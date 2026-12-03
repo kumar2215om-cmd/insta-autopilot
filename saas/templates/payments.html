@@ -32,6 +32,9 @@
   .bankcard .ic { width:48px; height:48px; border-radius:14px; display:grid; place-items:center; font-size:24px; background:var(--accent-soft); flex:none; }
   .bankcard .tt { flex:1; min-width:220px; } .bankcard .tt b { font-size:17px; }
   .bankcard.need { border:2px solid #2E3BFF; box-shadow:0 0 0 4px rgba(46,59,255,.08); }
+  #keysDlg { border:0; border-radius:20px; padding:0; width:min(620px, calc(100vw - 24px)); max-height:calc(100vh - 32px); box-shadow:0 30px 80px rgba(17,19,24,.35); }
+  #keysDlg::backdrop { background:rgba(17,19,24,.5); }
+  #keysDlg form { padding:22px; display:grid; gap:12px; }
   #bankDlg { border:0; border-radius:20px; padding:0; width:min(680px, calc(100vw - 24px)); max-height:calc(100vh - 32px); box-shadow:0 30px 80px rgba(17,19,24,.35); }
   #bankDlg::backdrop { background:rgba(17,19,24,.5); }
   #bankDlg form { padding:22px; display:grid; gap:12px; }
@@ -42,7 +45,29 @@
 {% endblock %}
 {% block content %}
 {% if acc.demo %}<div class="banner info">Demo: your Store and Course payments show here. Not available in the demo.</div>{% else %}
-<section class="card bankcard" id="bankCard">
+<section class="card bankcard" id="rzpCard">
+  <span class="ic" aria-hidden="true">💳</span>
+  <div class="tt"><b>Razorpay account</b> <span class="badge" id="kStatus">…</span><div class="muted small" id="kText" style="margin-top:4px">Loading…</div></div>
+  <button class="btn" type="button" id="kBtn" hidden>Connect Razorpay</button>
+</section>
+
+<dialog id="keysDlg"><form id="kForm" novalidate>
+  <div class="row"><h2 style="margin:0 auto 0 0">💳 Connect your Razorpay</h2><button class="btn ghost sm" type="button" id="kClose" aria-label="Close">✕</button></div>
+  <p class="muted small" style="margin:0">Buyers pay with UPI or card straight into your Razorpay account, and Razorpay sends it to your bank. {{ brand }} takes no cut of your sales.</p>
+  <ol class="small steps" style="margin:0; padding-left:20px; display:grid; gap:4px">
+    <li>No Razorpay account yet? <a href="https://dashboard.razorpay.com/signup" target="_blank" rel="noopener">Sign up free</a> and finish its KYC (PAN + bank). Individuals and sole proprietors can sign up.</li>
+    <li>In the Razorpay Dashboard open <b>Account &amp; Settings → API Keys</b> and tap <b>Generate Key</b> (Live mode).</li>
+    <li>Copy the <b>Key ID</b> and <b>Key Secret</b> here. The secret is shown only once, so paste it right away.</li>
+  </ol>
+  <div class="grid2">
+    <div><label class="f" for="kId">Key ID</label><input type="text" id="kId" name="key_id" autocomplete="off" spellcheck="false" placeholder="rzp_live_…"></div>
+    <div><label class="f" for="kSecret">Key Secret</label><input type="password" id="kSecret" name="key_secret" autocomplete="off" spellcheck="false"></div>
+  </div>
+  <p class="muted small" style="margin:0">🔒 We check the keys with Razorpay, then store the secret encrypted. It's never shown again, and you can disconnect any time.</p>
+  <div class="row" style="gap:10px"><button class="btn" type="submit" id="kSave">Connect</button><button class="btn ghost" type="button" id="kCancel">Cancel</button><span class="small" id="kMsg"></span></div>
+</form></dialog>
+
+<section class="card bankcard" id="bankCard" hidden>
   <span class="ic" aria-hidden="true">🏦</span>
   <div class="tt"><b>Bank account</b> <span class="badge" id="bStatus">…</span><div class="muted small" id="bText" style="margin-top:4px">Loading…</div></div>
   <button class="btn" type="button" id="bBtn" hidden>＋ Add bank account</button>
@@ -77,7 +102,7 @@
   </div>
   <div class="row" id="custom" hidden style="gap:8px"><input type="date" id="from" aria-label="From"><span class="muted">to</span><input type="date" id="to" aria-label="To"><button class="btn ghost sm" type="button" id="apply">Apply</button></div>
   <div class="chart" id="chart"></div>
-  <p class="muted small" style="margin:0">Earnings = what reaches your bank after the platform fee and GST. Store products and courses sold through {{ brand }}.</p>
+  <p class="muted small" style="margin:0">Earnings from Store products and courses sold through {{ brand }}. Sales paid into your own Razorpay have no {{ brand }} fee.</p>
 </section>
 
 <section class="card" style="display:grid; gap:14px">
@@ -97,7 +122,7 @@
 let D = null, tab = "tx", quick = "ok", PO = null;
 const when = (t) => new Date(t * 1000).toLocaleString(undefined, {day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit"});
 const LABEL = {today: "today", yesterday: "yesterday", 7: "last 7 days", 30: "last 30 days", 90: "last 3 months", life: "lifetime", custom: "custom dates"};
-const STATUS = {completed: "In your bank", processing: "Processing", on_hold: "On hold", failed: "Failed"};
+const STATUS = {completed: "In your bank", processing: "Processing", on_hold: "On hold", failed: "Failed", own: "In your Razorpay"};
 function qs() {
   const p = new URLSearchParams({period: $("period").value, item: $("item").value});
   if ($("period").value === "custom") { p.set("from", $("from").value); p.set("to", $("to").value); }
@@ -156,8 +181,42 @@ function draw() {
 const BSTATUS = {activated: ["on", "Active"], under_review: ["", "Under review by Razorpay"], requested: ["", "Under review by Razorpay"],
                  needs_clarification: ["bad", "Razorpay needs more details"], suspended: ["bad", "Payouts paused"]};
 let BANK = null;
+function drawKeys() {
+  const k = BANK.keys || {};
+  $("kBtn").hidden = false;
+  $("rzpCard").classList.toggle("need", !k.connected && !BANK.can_sell);
+  if (k.connected) {
+    $("kStatus").className = "badge on"; $("kStatus").textContent = k.test ? "Connected (test mode)" : "Connected";
+    $("kText").innerHTML = `Buyers pay into your Razorpay account (key ${esc(k.key_id)}), and Razorpay settles it to your bank.${k.test ? " <b>Test keys take test payments only: connect Live keys to sell for real.</b>" : ""}`;
+    $("kBtn").textContent = "Disconnect"; $("kBtn").className = "btn ghost";
+  } else {
+    $("kStatus").className = `badge ${k.broken ? "bad" : ""}`; $("kStatus").textContent = k.broken ? "Connect again" : "Not connected";
+    $("kText").textContent = k.broken ? "We couldn't read your saved keys. Paste them again to keep selling."
+      : "Connect once to sell products and courses. Buyers pay with UPI or card straight into your Razorpay, with no cut for us.";
+    $("kBtn").textContent = "Connect Razorpay"; $("kBtn").className = "btn";
+  }
+  if (location.hash === "#razorpay" && !k.connected) openKeys();
+}
+function openKeys() { $("kMsg").textContent = ""; $("kSecret").value = ""; $("keysDlg").showModal(); $("kId").focus(); }
+$("kBtn").onclick = async () => {
+  if (!(BANK.keys || {}).connected) return openKeys();
+  if (!confirm("Disconnect Razorpay? Your product and course pages stop taking payments until you connect again.")) return;
+  try { BANK.keys = (await api("/api/shop/keys", {method: "DELETE"})).keys; BANK.can_sell = false; drawKeys(); toast("Razorpay disconnected"); } catch (err) { toast(err.message); }
+};
+$("kClose").onclick = $("kCancel").onclick = () => $("keysDlg").close();
+$("kForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("kSave").disabled = true; $("kMsg").textContent = "Checking with Razorpay…";
+  try {
+    BANK.keys = (await api("/api/shop/keys", {method: "PUT", body: JSON.stringify({key_id: $("kId").value, key_secret: $("kSecret").value})})).keys;
+    BANK.can_sell = true; $("keysDlg").close(); $("kSecret").value = ""; drawKeys(); toast("Razorpay connected ✓ Your pages can take payments now");
+  } catch (err) { $("kMsg").textContent = err.message; }
+  $("kSave").disabled = false;
+};
 async function loadBank() {
   BANK = await api("/api/shop");
+  drawKeys();
+  $("bankCard").hidden = !(BANK.payout || {}).status;  // the older Route payouts, only for logins that set them up
   const p = BANK.payout || {}, st = BSTATUS[p.status] || ["", "Not added"];
   $("bStatus").className = `badge ${st[0]}`; $("bStatus").textContent = st[1];
   $("bankCard").classList.toggle("need", p.status !== "activated");
@@ -191,11 +250,14 @@ $("pForm").onsubmit = async (e) => {
   $("pSave").disabled = false;
 };
 async function drawPayouts() {
-  const p = D.payout;
-  $("bank").innerHTML = p.status === "activated"
+  const p = D.payout, k = (BANK && BANK.keys) || {};
+  $("bank").innerHTML = k.connected
+    ? `<span style="font-size:22px" aria-hidden="true">💳</span><div style="flex:1"><b>Your Razorpay account</b> <span class="muted">${esc(k.key_id)}</span>
+       <div class="muted small">Sales are paid into your Razorpay. Razorpay sends them to your bank on its settlement schedule (usually T+2); see Settlements in the Razorpay Dashboard.</div></div>`
+    : p.status === "activated"
     ? `<span style="font-size:22px" aria-hidden="true">🏦</span><div style="flex:1"><b>${esc(p.name || "Your bank")}</b> <span class="muted">${esc([p.bank, p.ifsc].filter(Boolean).join(" · "))}</span>
        <div class="muted small">Razorpay sends your share of each sale straight to this account, usually within 2 working days (T+2).</div></div><button class="btn ghost sm" type="button" onclick="openBank()">Change bank</button>`
-    : `<span style="font-size:22px" aria-hidden="true">🏦</span><div style="flex:1"><b>Add your bank account</b><div class="muted small">Needed before you can sell. Money from each sale goes straight to it.</div></div><button class="btn sm" type="button" onclick="openBank()">＋ Add bank account</button>`;
+    : `<span style="font-size:22px" aria-hidden="true">💳</span><div style="flex:1"><b>Connect your Razorpay</b><div class="muted small">Needed before you can sell. Buyers pay straight into it.</div></div><button class="btn sm" type="button" onclick="openKeys()">Connect Razorpay</button>`;
   if (!PO) { $("tbl").innerHTML = `<tbody><tr><td class="muted">Checking with Razorpay…</td></tr></tbody>`; try { PO = (await api("/api/payments/payouts")).payouts; } catch (err) { PO = []; } }
   const rows = PO.filter(x => !$("q").value.trim() || [x.email, x.title].join(" ").toLowerCase().includes($("q").value.trim().toLowerCase()));
   if (tab !== "po") return;

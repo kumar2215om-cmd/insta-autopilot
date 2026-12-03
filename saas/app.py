@@ -2461,7 +2461,7 @@ def api_shop():
         return jsonify(demo=True, ready=False, payout={}, products=[], sales=[], plan_fee=plans.platform_fee(acc, 499))
     user = shop_owner()
     base = f"{site_url()}/{acc.get('username', '')}/p/"
-    return jsonify(ready=shop.ready(), payout=shop.refresh(user),
+    return jsonify(ready=shop.ready(), payout=shop.refresh(user), can_sell=shop.can_sell(user), keys=shop.keys_view(user),
                    products=[{**p, "url": base + p["id"], "seats_left": shop.seats_left(p), "stock_left": shop.stock_left(p),
                               "when": shop.when_text(p["start"], p.get("minutes", 0)) if p.get("type") == "event" else ""}
                              for p in shop.products(acc["id"])],
@@ -2477,6 +2477,25 @@ def api_product_duplicate(pid):
     except shop.ShopError as e:
         return jsonify(error=str(e)), 400
     return jsonify(product=p)
+
+
+@app.put("/api/shop/keys")
+def api_shop_keys():
+    """The creator's own Razorpay API keys: buyers then pay straight into their Razorpay account."""
+    if session.get("member"):
+        return jsonify(error="Only the account owner can connect Razorpay."), 403
+    d = request.get_json(force=True) or {}
+    try:
+        return jsonify(keys=shop.connect_keys(shop_owner(), d.get("key_id"), d.get("key_secret")))
+    except shop.ShopError as e:
+        return jsonify(error=str(e)), 400
+
+
+@app.delete("/api/shop/keys")
+def api_shop_keys_delete():
+    if session.get("member"):
+        return jsonify(error="Only the account owner can disconnect Razorpay."), 403
+    return jsonify(keys=shop.disconnect_keys(shop_owner()))
 
 
 @app.put("/api/shop/payout")
@@ -2530,11 +2549,11 @@ def product_page(username, pid):
     kind = prod.get("type", "file")
     over = kind == "event" and prod["start"] + prod.get("minutes", 60) * 60 < time.time()
     capped = not salescap.open_for_sale(acc)
-    can_buy = shop.ready() and bool(owner) and shop.can_sell(owner) and not over and not capped
+    can_buy = bool(owner) and shop.can_sell(owner) and not over and not capped
     why = ""  # only the creator (signed in to this account) sees why buyers can't pay
     if not can_buy and session.get("uid") == acc["id"]:
         status = shop.payout(owner).get("status") if owner else ""
-        why = ("over" if over else "sales_cap" if capped else "payments_off" if not shop.ready() else "verifying" if status else "no_bank")
+        why = ("over" if over else "sales_cap" if capped else "verifying" if status and shop.ready() else "no_keys")
     return render_template("product.html", acc={**public_account(acc), "name": acc.get("name") or ""}, prod=prod,
                            page={**page, "theme": theme_of(page)}, mine=session.get("uid") == acc["id"],
                            desc_html=guides.blocks_html(prod.get("desc", "")), about_html=guides.blocks_html(prod.get("about", "")),
@@ -2896,7 +2915,7 @@ def course_sales_page(username, slug):
                            desc_html=guides.blocks_html(c.get("desc", "")), about_html=guides.blocks_html(c.get("about", "")),
                            enrolled=len(store.redis("SMEMBERS", f"s:enrs:{c['id']}") or []), free=free,
                            price=courses.price_now(c), capped=capped,
-                           pay_ok=shop.ready() and bool(owner) and shop.can_sell(owner) and not capped,
+                           pay_ok=bool(owner) and shop.can_sell(owner) and not capped,
                            free_ok=c.get("price_mode") == "pwyw" and not c.get("min_price"),
                            sessions=courses.sessions(c), when=shop.when_text, embed=courses.embed(c.get("cover_video", "")),
                            usd=courses.intl_price(c), abroad=request.headers.get("x-vercel-ip-country", "IN").upper() not in ("IN", ""),
@@ -3723,7 +3742,7 @@ def home_alerts(acc):
         out.append({"text": f"{review} assignment{'s' if review != 1 else ''} to review", "href": "/app/courses/assessments", "tone": "warn"})
     user = current_user()
     if user and shop.products(acc["id"]) and not shop.can_sell(user):
-        out.append({"text": "Add your bank account so your products can sell", "href": "/app/payments#bank", "tone": "bad"})
+        out.append({"text": "Connect your Razorpay account so your products can sell", "href": "/app/payments#razorpay", "tone": "bad"})
     return out
 
 
@@ -4191,6 +4210,10 @@ def send_followups_safely():
         engine.send_due_followups()
     except Exception:
         pass  # never fail a webhook because of a follow-up
+    try:
+        shop.reconcile_own(3)  # orders paid into creators' own Razorpay whose buyer closed the page early
+    except Exception:
+        pass
 
 
 @app.get("/cron/followups")
@@ -4255,6 +4278,7 @@ def cron_refresh_tokens():
     engine.send_due_followups(100)
     try:
         shop.send_reminders()  # events and bookings happening in the next 24 hours
+        shop.reconcile_own(200)
     except Exception as e:
         print(f"shop reminders failed: {e}")
     try:

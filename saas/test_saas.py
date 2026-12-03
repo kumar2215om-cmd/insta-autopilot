@@ -2834,9 +2834,76 @@ class SaasTest(unittest.TestCase):
         self.assertNotIn("Only you see this", page)  # buyers never see the creator's setup hint
         mine = self.c.get("/creator/p/abcdef1234").get_data(as_text=True)
         self.assertIn("Only you see this", mine)
-        self.assertIn("Add bank account", mine)
+        self.assertIn("Connect Razorpay", mine)
         self.assertEqual(anon.post("/creator/p/abcdef1234/order", json={"email": "a@b.co"}).status_code, 400)
         self.assertFalse(shop.can_sell({}))
+
+    def test_own_razorpay_keys(self):
+        """Creators connect their own Razorpay keys: orders are made on their account (no transfer, no fee), the payment is
+        checked with their secret, and a payment whose buyer closed the page is found and delivered later."""
+        import shop
+        self.login()
+        self.enterContext(mock.patch.dict(os.environ, {"RAZORPAY_KEY_ID": "", "RAZORPAY_KEY_SECRET": "", "SECRET_KEY": "test-secret"}))
+        self.enterContext(mock.patch.object(shop.requests, "post", lambda *a, **k: Resp({"id": "email"})))
+        calls, paid = [], {}
+
+        def rzp(method, url, json=None, timeout=None, auth=None, params=None):
+            calls.append((method, url.replace(shop.API, ""), json, auth))
+            path = url.replace(shop.API, "")
+            if auth != ("rzp_live_Abc12345XYZ", "s3cretS3cretS3cret99"):
+                return Resp({"error": {"description": "Authentication failed"}}, 401)
+            if path == "/v1/orders" and method == "GET":
+                return Resp({"items": []})
+            if path == "/v1/orders":
+                n = sum(1 for c in calls if c[1] == "/v1/orders" and c[0] == "POST")
+                return Resp({"id": f"order_O{n}"})
+            if path.startswith("/v1/payments/") and method == "GET":
+                pid = path.split("/")[3]
+                return Resp({"id": pid, "order_id": paid.get(pid, "order_O1"), "status": "authorized", "amount": 19900, "currency": "INR"})
+            if path.endswith("/capture"):
+                return Resp({"status": "captured"})
+            if path.startswith("/v1/orders/") and path.endswith("/payments"):
+                oid = path.split("/")[3]
+                return Resp({"items": [{"id": "pay_late", "status": "captured", "amount": 19900}] if oid == "order_O2" else []})
+            return Resp({}, 404)
+        self.enterContext(mock.patch.object(shop.requests, "request", lambda m, u, **k: rzp(m, u, **k)))
+        self.enterContext(mock.patch.object(shop.requests, "get", lambda u, **k: rzp("GET", u, **k)))
+        anon = saas.app.test_client()
+        # wrong format, wrong keys, then right keys; the secret never comes back and is stored encrypted
+        self.assertIn("rzp_live_", self.c.put("/api/shop/keys", json={"key_id": "abc", "key_secret": "x" * 20}).get_json()["error"])
+        self.assertIn("wrong", self.c.put("/api/shop/keys", json={"key_id": "rzp_live_Abc12345XYZ", "key_secret": "wrongwrongwrong123"}).get_json()["error"])
+        k = self.c.put("/api/shop/keys", json={"key_id": " rzp_live_Abc12345XYZ ", "key_secret": "s3cretS3cretS3cret99"}).get_json()["keys"]
+        self.assertEqual((k["connected"], k["test"]), (True, False))
+        self.assertNotIn("s3cretS3cret", json.dumps(users.by_email("om@example.com")))
+        self.assertNotIn("s3cretS3cret", self.c.get("/api/shop").get_data(as_text=True))
+        self.assertTrue(self.c.get("/api/shop").get_json()["can_sell"])
+        # an order on the creator's account: their key in Checkout, no transfer, the whole price is theirs
+        prod = self.c.put("/api/shop/products", json={"title": "Pack", "price": 199, "link": "https://a.co/p"}).get_json()["product"]
+        self.assertIn("Buy now", anon.get(f"/creator/p/{prod['id']}").get_data(as_text=True))
+        o = anon.post(f"/creator/p/{prod['id']}/order", json={"email": "fan@x.co"}).get_json()
+        self.assertEqual((o["key"], o["order_id"]), ("rzp_live_Abc12345XYZ", "order_O1"))
+        body = [c for c in calls if c[1] == "/v1/orders" and c[0] == "POST"][0][2]
+        self.assertNotIn("transfers", body)
+        # signed with the creator's secret (ours is refused); an authorised payment is captured
+        bad = hmac.new(b"sek", b"order_O1|pay_1", hashlib.sha256).hexdigest()
+        self.assertEqual(anon.post(f"/creator/p/{prod['id']}/paid", json={"order_id": "order_O1", "payment_id": "pay_1", "signature": bad}).status_code, 400)
+        sig = hmac.new(b"s3cretS3cretS3cret99", b"order_O1|pay_1", hashlib.sha256).hexdigest()
+        r = anon.post(f"/creator/p/{prod['id']}/paid", json={"order_id": "order_O1", "payment_id": "pay_1", "signature": sig})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(any(c[1] == "/v1/payments/pay_1/capture" for c in calls))
+        sale = self.c.get("/api/shop").get_json()["sales"][0]
+        self.assertEqual((sale["price"], sale["creator_gets"]), (199, 199))
+        self.assertEqual(saas.payouts_list(store.load_account("1789"))[0]["status"], "own")
+        # a buyer who closes the page after paying still gets it: the check runs ~2 minutes later
+        anon.post(f"/creator/p/{prod['id']}/order", json={"email": "late@x.co"})
+        paid["pay_late"] = "order_O2"
+        self.assertEqual(shop.reconcile_own(now=time.time()), 0)  # too early
+        self.assertEqual(shop.reconcile_own(now=time.time() + 200), 1)
+        self.assertEqual(store.get_json("s:shoporder:order_O2")["status"], "paid")
+        self.assertEqual(shop.reconcile_own(now=time.time() + 400), 0)  # once
+        # disconnecting stops new orders
+        self.assertFalse(self.c.delete("/api/shop/keys", json={}).get_json()["keys"]["connected"])
+        self.assertEqual(anon.post(f"/creator/p/{prod['id']}/order", json={"email": "a@b.co"}).status_code, 400)
 
     def test_private_files(self):
         import files

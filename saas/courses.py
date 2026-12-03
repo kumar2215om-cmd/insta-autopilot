@@ -427,20 +427,22 @@ def order(acc, c, buyer):
         return {"free": True, "link": magic_link(email, c["id"]), "enrolled": bool(e)}
     import users
     owner = users.owner_of(acc)
-    if not shop.ready() or not owner or not shop.can_sell(owner):
+    if not owner or not shop.can_sell(owner):
         raise CourseError("Payments for this course aren't switched on yet. Please try again later.")
     import salescap
     if not salescap.open_for_sale(acc):
         raise CourseError("This course isn't on sale right now. Please check back soon.")
     inr = round(q["total"] * fx()) if usd else q["total"]  # what the sale is worth in rupees
-    s = shop.split(acc, inr)
+    own = bool(shop.own_keys(owner))
+    s = {"creator": inr, "fee": 0} if own else shop.split(acc, inr)  # own account: the whole amount is the creator's
     body = {"amount": q["total"] * 100, "currency": q["currency"], "receipt": "rc_" + secrets.token_hex(6),
-            "notes": {"kind": "course", "account": acc["id"], "course": c["id"]}}
-    if not usd:  # Route transfers are in rupees: dollar payments are transferred once captured (shop.transfer_payment)
-        body["transfers"] = [{"account": shop.payout(owner)["account_id"], "amount": int(round(s["creator"] * 100)), "currency": "INR",
-                              "notes": {"course": c["title"][:60], "buyer": email[:60]}, "linked_account_notes": ["course"], "on_hold": 0}]
-    o = shop._rzp("POST", "/v1/orders", body)
-    rec = {"id": o["id"], "acc": acc["id"], "course": c["id"], "product": c["id"], "title": c["title"], "price": inr,
+            "notes": {"kind": "course", "account": acc["id"], "course": c["id"], "via": "ReplyInbox"}}
+    transfer = None
+    if not usd and not own:  # Route transfers are in rupees: dollar payments are transferred once captured (shop.transfer_payment)
+        transfer = {"account": shop.payout(owner)["account_id"], "amount": int(round(s["creator"] * 100)), "currency": "INR",
+                    "notes": {"course": c["title"][:60], "buyer": email[:60]}, "linked_account_notes": ["course"], "on_hold": 0}
+    o, key_id, own = shop.start_payment(owner, body, transfer)
+    rec = {"id": o["id"], "own": own, "owner": owner["id"], "acc": acc["id"], "course": c["id"], "product": c["id"], "title": c["title"], "price": inr,
            "creator_gets": s["creator"], "fee": s["fee"], "email": email, "name": name, "phone": phone, "coupon": q["coupon"],
            "type": "course", "status": "created", "created": int(time.time()), "currency": q["currency"], "amount_minor": q["total"] * 100,
            "quote": q, "course_price": round((q["course"] + q["gst"]) * fx()) if usd else q["course"] + q["gst"]}
@@ -448,7 +450,9 @@ def order(acc, c, buyer):
         rec["bump"] = {**bump_target(c), "price": q["bump"]}
     store.set_json(f"s:shoporder:{o['id']}", rec)
     shop.track_cart(acc["id"], o["id"])
-    return {"key": shop._env("RAZORPAY_KEY_ID"), "order_id": o["id"], "amount": q["total"] * 100, "currency": q["currency"],
+    if own:
+        store.redis("ZADD", shop.PENDING, int(time.time()) + 120, o["id"])
+    return {"key": key_id, "order_id": o["id"], "amount": q["total"] * 100, "currency": q["currency"],
             "name": c["title"], "email": email, "phone": phone}
 
 
