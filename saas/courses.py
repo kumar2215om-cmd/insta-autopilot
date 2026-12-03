@@ -429,6 +429,9 @@ def order(acc, c, buyer):
     owner = users.owner_of(acc)
     if not shop.ready() or not owner or not shop.can_sell(owner):
         raise CourseError("Payments for this course aren't switched on yet. Please try again later.")
+    import salescap
+    if not salescap.open_for_sale(acc):
+        raise CourseError("This course isn't on sale right now. Please check back soon.")
     inr = round(q["total"] * fx()) if usd else q["total"]  # what the sale is worth in rupees
     s = shop.split(acc, inr)
     body = {"amount": q["total"] * 100, "currency": q["currency"], "receipt": "rc_" + secrets.token_hex(6),
@@ -473,6 +476,9 @@ def enroll(o):
     store.set_json(f"s:course:{c['id']}", c)
     store.count(c["acc"], "sales")
     store.count(c["acc"], "revenue", paid)
+    if paid and not str(o.get("id", "")).endswith("_b"):  # free enrolments and bump add-ons don't count
+        import salescap
+        salescap.record(c["acc"])
     store.log_activity(c["acc"], "", "", c["title"], "sale", "ok", f"₹{paid} · course · {o.get('name') or o['email']}")
     send_welcome(c, o)
     return e

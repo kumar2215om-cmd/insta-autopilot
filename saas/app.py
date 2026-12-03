@@ -27,6 +27,7 @@ import content_drafts
 import users
 import billing
 import referrals
+import salescap
 import shop
 import courses
 import pagestats
@@ -546,7 +547,7 @@ def compare_page(slug):
                                          f"{item['name']} alternative: {BRAND} vs {item['name']}",
                                          f"{item['name']} alternative for Instagram (2026)") if len(t) <= 65),
             "faq": [(f"Is {BRAND} a good {item['name']} alternative?", f"Yes, if {item['choose_us']}"),
-                    (f"How much does {BRAND} cost?", "Free for 1,000 DMs a month; Creator is ₹199 / $9 a month with follow to unlock, "
+                    (f"How much does {BRAND} cost?", "Free for 300 DMs a month; Creator is ₹199 / $9 a month with follow to unlock, "
                                                      "no monthly DM limit and AI replies included.")] + list(item.get("faq_extra", []))}
     pillar, crumbs, related = cluster_context("compare", slug, f"vs {item['name']}")
     return content_page(page, f"/vs/{slug}", crumbs, related, pillar)
@@ -1452,7 +1453,7 @@ def api_me():
                    dms_this_month=c.get(f"dms:{engine.month()}", 0), dm_limit=engine.monthly_limit(acc),
                    totals={k: c.get(k, 0) for k in ("dms", "links_sent", "comment_replies", "gate_follows", "ai_replies")},
                    inbox_waiting=sum(t.get("status") == "needs_you" for t in ai_agent.threads(acc["id"])),
-                   billing=billing_banner())
+                   billing=billing_banner(), sales=salescap.state(acc), trial_days=0 if session.get("member") else users.trial_days_left(current_user()))
 
 
 def billing_banner():
@@ -2528,11 +2529,12 @@ def product_page(username, pid):
     page = store.load_page(acc["id"]) or default_page(acc)
     kind = prod.get("type", "file")
     over = kind == "event" and prod["start"] + prod.get("minutes", 60) * 60 < time.time()
-    can_buy = shop.ready() and bool(owner) and shop.can_sell(owner) and not over
+    capped = not salescap.open_for_sale(acc)
+    can_buy = shop.ready() and bool(owner) and shop.can_sell(owner) and not over and not capped
     why = ""  # only the creator (signed in to this account) sees why buyers can't pay
     if not can_buy and session.get("uid") == acc["id"]:
         status = shop.payout(owner).get("status") if owner else ""
-        why = ("over" if over else "payments_off" if not shop.ready() else "verifying" if status else "no_bank")
+        why = ("over" if over else "sales_cap" if capped else "payments_off" if not shop.ready() else "verifying" if status else "no_bank")
     return render_template("product.html", acc={**public_account(acc), "name": acc.get("name") or ""}, prod=prod,
                            page={**page, "theme": theme_of(page)}, mine=session.get("uid") == acc["id"],
                            desc_html=guides.blocks_html(prod.get("desc", "")), about_html=guides.blocks_html(prod.get("about", "")),
@@ -2540,7 +2542,7 @@ def product_page(username, pid):
                            has_coupons=any(c.get("on", True) for c in prod.get("coupons") or []),
                            usd=shop.intl_price(prod), abroad=request.headers.get("x-vercel-ip-country", "IN").upper() not in ("IN", ""),
                            bump=shop.bump_target(acc["id"], prod),
-                           can_buy=can_buy, why=why, kind=kind, over=over,
+                           can_buy=can_buy, why=why, kind=kind, over=over, sales_cap=salescap.state(acc) if why == "sales_cap" else None,
                            when=shop.when_text(prod["start"], prod.get("minutes", 0)) if kind == "event" else "",
                            seats=shop.seats_left(prod) if kind == "event" else None,
                            days=", ".join(shop.DAYS[d] for d in prod.get("days", [])) if kind == "booking" else "")
@@ -2887,12 +2889,14 @@ def course_sales_page(username, slug):
     if not mine:
         courses.count_view(c)
     owner = users.owner_of(acc)
+    capped = not salescap.open_for_sale(acc)
     n_mod, n_les = courses.counts(c)
     free = next(((m, ls) for m, ls in courses.lessons(c) if ls.get("free")), None)
     return render_template("course_sales.html", acc=public_account(acc), c=c, n_mod=n_mod, n_les=n_les, mine=mine,
                            desc_html=guides.blocks_html(c.get("desc", "")), about_html=guides.blocks_html(c.get("about", "")),
                            enrolled=len(store.redis("SMEMBERS", f"s:enrs:{c['id']}") or []), free=free,
-                           price=courses.price_now(c), pay_ok=shop.ready() and bool(owner) and shop.can_sell(owner),
+                           price=courses.price_now(c), capped=capped,
+                           pay_ok=shop.ready() and bool(owner) and shop.can_sell(owner) and not capped,
                            free_ok=c.get("price_mode") == "pwyw" and not c.get("min_price"),
                            sessions=courses.sessions(c), when=shop.when_text, embed=courses.embed(c.get("cover_video", "")),
                            usd=courses.intl_price(c), abroad=request.headers.get("x-vercel-ip-country", "IN").upper() not in ("IN", ""),

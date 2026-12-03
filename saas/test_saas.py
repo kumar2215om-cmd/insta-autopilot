@@ -174,6 +174,12 @@ class SaasTest(unittest.TestCase):
         p = mock.patch.object(saas, "run_task", lambda fn, *args: fn(*args))
         p.start()
         self.addCleanup(p.stop)
+        p = mock.patch.object(users, "TRIAL_DAYS", 0)  # most tests check the Free plan; test_creator_trial turns it on
+        p.start()
+        self.addCleanup(p.stop)
+        p = mock.patch.dict(os.environ, {"FREE_FOOTER": "off"})  # DM texts compared exactly; test_free_footer turns it on
+        p.start()
+        self.addCleanup(p.stop)
         self.c = saas.app.test_client()
         self.codes = {}
         p = mock.patch.object(users, "deliver", lambda email, code: self.codes.__setitem__(email, code))
@@ -619,6 +625,78 @@ class SaasTest(unittest.TestCase):
         self.c.post("/api/pause", json={"paused": True})
         self.hook(comment("PROMPTS", cid="c9"))
         self.assertEqual(len(self.ig.replies()), 4)
+
+    def test_creator_trial(self):
+        """A Free login gets 7 days of Creator when it connects its first account, once; the dashboard shows the days left."""
+        self.enterContext(mock.patch.object(users, "TRIAL_DAYS", 7))
+        self.login()
+        u = users.by_email("om@example.com")
+        self.assertTrue(u["trial_used"])
+        self.assertEqual(saas.plans.plan_of(store.load_account("1789")), "creator")
+        self.assertEqual(users.current_plan(u), "creator")
+        self.assertEqual(self.c.get("/api/me").get_json()["trial_days"], 7)
+        # it ends by itself and never starts again
+        u["trial_until"] = int(time.time()) - 1
+        users.save(u)
+        users.sync_plan(u)
+        self.assertEqual(saas.plans.plan_of(store.load_account("1789")), "free")
+        self.assertFalse(users.start_trial(u))
+        self.assertEqual(self.c.get("/api/me").get_json()["trial_days"], 0)
+        # a paid login gets no trial
+        self.assertFalse(users.start_trial({"plan": "pro"}))
+
+    def test_free_footer(self):
+        """Free accounts' link DM ends with "Sent via ReplyInbox"; Creator and up send it clean."""
+        self.enterContext(mock.patch.dict(os.environ, {"FREE_FOOTER": "on"}))
+        self.login()
+        self.put_rule("555", require_follow=False)
+        self.hook(comment("PROMPTS", cid="c1"))
+        self.assertTrue(self.ig.messages()[-1]["message"]["text"].endswith("⚡ Sent via ReplyInbox · replyinbox.in"))
+        self.assertEqual(engine.with_footer({"plan": "creator"}, "Hi"), "Hi")
+        self.assertLessEqual(len(engine.with_footer({}, "x" * 700)), 640)  # still fits Instagram's limit
+
+    def test_monthly_sales_limit(self):
+        """Free 10 / Creator 50 sales a month: a heads-up at 80%, 3 grace days at 100%, then off sale until upgrade or the 1st."""
+        import salescap
+        import shop
+        self.enterContext(mock.patch.object(saas.plans, "LOCKS_ON", True))
+        mails = []
+        self.enterContext(mock.patch.object(shop, "_mail", lambda to, subject, html, reply_to=None: mails.append(subject)))
+        self.login()
+        acc = store.load_account("1789")
+        self.assertEqual((salescap.state(acc)["limit"], salescap.state(acc)["status"]), (10, "ok"))
+        for _ in range(8):
+            salescap.record("1789")
+        self.assertEqual(salescap.state(acc)["status"], "warn")
+        self.assertEqual(mails, ["8 of 10 sales this month 🎉"])
+        salescap.record("1789")
+        salescap.record("1789")
+        st = salescap.state(acc)
+        self.assertEqual((st["used"], st["status"]), (10, "grace"))
+        self.assertAlmostEqual(st["grace_until"], time.time() + 3 * 86400, delta=5)
+        salescap.record("1789")  # sales in the grace days still count, no second email
+        self.assertEqual(len(mails), 2)
+        self.assertIn("reached 10 sales", mails[1])
+        self.assertTrue(salescap.open_for_sale(acc))
+        self.assertEqual(self.c.get("/api/me").get_json()["sales"]["status"], "grace")
+        # grace over: closed, and the owner sees why on the product page
+        store.redis("SET", salescap._grace_key("1789"), int(time.time()) - 1)
+        self.assertFalse(salescap.open_for_sale(acc))
+        self.assertEqual(self.c.get("/api/me").get_json()["sales"]["status"], "closed")
+        prod = self.c.put("/api/shop/products", json={"title": "Pack", "price": 199, "link": "https://a.co/p"}).get_json()["product"]
+        page = self.c.get(f"/creator/p/{prod['id']}").get_data(as_text=True)
+        self.assertIn("Not on sale right now", page)
+        self.assertIn("this month's 10 sales on the Free plan", page)
+        with self.assertRaises(shop.ShopError):
+            self.enterContext(mock.patch.object(shop, "ready", lambda: True))
+            self.enterContext(mock.patch.object(shop, "can_sell", lambda u: True))
+            shop.create_order(acc, prod, {"email": "a@b.co"})
+        # upgrading opens it again right away; Pro has no limit
+        acc["plan"] = "creator"
+        self.assertEqual(salescap.state(acc)["limit"], 50)
+        self.assertTrue(salescap.open_for_sale(acc))
+        acc["plan"] = "pro"
+        self.assertEqual(salescap.state(acc)["status"], "ok")
 
     def test_logged_out_account_stops(self):
         self.login()
@@ -1428,7 +1506,7 @@ class SaasTest(unittest.TestCase):
         html = self.c.get("/").get_data(as_text=True)
         self.assertIn('property="og:image" content="http://localhost/static/og.png"', html)
         self.assertEqual(self.c.get("/static/og.png").status_code, 200)
-        for text in ("₹149", "₹199", "₹599", "₹2,000", "₹5,999", 'data-usd="$9"', 'data-usd-m="$19"', "MOST POPULAR", "1,000 DMs every month", "25 AI replies", "AI DM agent",
+        for text in ("₹149", "₹199", "₹599", "₹2,000", "₹5,999", 'data-usd="$9"', 'data-usd-m="$19"', "MOST POPULAR", "300 DMs every month", "25 AI replies", "AI DM agent",
                      "Giveaway picker", "Connect ChatGPT &amp; Claude (MCP)", "5% + GST"):
             self.assertIn(text, html)
 
@@ -3664,6 +3742,8 @@ class ComicTest(unittest.TestCase):
         import seo_content
         for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "content", "comic", "replyinbox", "*.json")):
             spec = json.load(open(p))
+            if spec.get("outdated"):  # a fact changed after the comic was made: flagged for the carousel chat to redo
+                continue
             pages = {"guide": seo_content.GUIDES, "compare": seo_content.COMPARE, "feature": seo_content.FEATURES}
             src = json.dumps(pages[spec.get("kind", "guide")][spec["slug"]], ensure_ascii=False) + seo_content.CHECKED
             for k, s in enumerate(spec["slides"], 1):

@@ -129,7 +129,7 @@
       <p><b>Choose {{ page.name }} if</b> {{ page.choose_them }}</p>
       <p><b>Choose {{ brand }} if</b> {{ page.choose_us }}</p>
       <h2>{{ brand }} pricing</h2>
-      <p>Free: 1,000 DMs a month. <b>Creator ₹199 / $9</b> (unlimited DMs, follow to unlock, AI replies, follow-ups, broadcast, sales tracking).
+      <p>Free: 300 DMs a month. <b>Creator ₹199 / $9</b> (unlimited DMs, follow to unlock, AI replies, follow-ups, broadcast, sales tracking).
         Pro ₹599 / $19 (3 accounts, 2,000 AI replies, Connect AI). Agency ₹2,000 / $59 (10 accounts). <a href="/pricing">See all plans</a>.</p>
       <p class="note">Information about {{ page.name }} comes from its public pages and independent reviews, checked {{ checked }}.
         Prices and features change; check {{ page.name }}'s own site before deciding. {{ page.name }} is a trademark of its owner; {{ brand }} is not affiliated with it.</p>
@@ -147,10 +147,10 @@
   {% endif %}
 
   {% if hi %}<section class="cta"><h2>{{ brand }} free mein try karo</h2>
-    <p>Comment-to-DM, follow to unlock, AI replies aur sales tracking. Har mahine 1,000 DMs free, official Meta API, password nahi.</p>
+    <p>Comment-to-DM, follow to unlock, AI replies aur sales tracking. Har mahine 300 DMs free, official Meta API, password nahi.</p>
     <a class="btn" href="/signin">Free mein shuru karo</a> {% if show_demo %}<a class="btn line" style="color:#fff !important; border-color:#3A3548" href="/demo">Live demo dekho</a>{% endif %}</section>
   {% else %}<section class="cta"><h2>Try {{ brand }} free</h2>
-    <p>Comment-to-DM, follow to unlock, AI replies and sales tracking. 1,000 DMs a month free, official Meta API, no password.</p>
+    <p>Comment-to-DM, follow to unlock, AI replies and sales tracking. 300 DMs a month free, official Meta API, no password.</p>
     <a class="btn" href="/signin">Start free</a> {% if show_demo %}<a class="btn line" style="color:#fff !important; border-color:#3A3548" href="/demo">See the live demo</a>{% endif %}</section>{% endif %}
 
   {% if related %}<section class="related"><h2>{% if page.kind == "pillar" %}{{ "Baaki topics" if hi else "Other topics" }}{% elif topic %}{{ "Isi topic mein aur:" if hi else "More in" }} <a href="{{ topic.url }}">{{ topic.short }}</a>{% else %}Related{% endif %}</h2><div class="cards">{% for c in related %}<a href="{{ c.url }}"><h3>{{ c.title }}</h3><p>{{ c.text }}</p></a>{% endfor %}</div></section>{% endif %}

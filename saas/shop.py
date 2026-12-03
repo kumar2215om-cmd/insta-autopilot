@@ -427,6 +427,9 @@ def create_order(acc, prod, buyer):
     owner = users.owner_of(acc)
     if not ready() or not owner or not can_sell(owner):
         raise ShopError("This product can't be bought right now. Please try again later.")
+    import salescap
+    if not salescap.open_for_sale(acc):
+        raise ShopError("This product isn't on sale right now. Please check back soon.")
     if not prod.get("enabled", True):
         raise ShopError("This product isn't for sale right now.")
     email = str(buyer.get("email", "")).strip().lower()[:200]
@@ -630,6 +633,9 @@ def fulfil(order_id, payment_id, paid_amount=None):
     store.redis("LTRIM", sales, 0, 499)
     store.count(o["acc"], "sales")
     store.count(o["acc"], "revenue", o["price"])
+    if not order_id.endswith("_b"):  # a bump add-on isn't a sale of its own for the monthly limit
+        import salescap
+        salescap.record(o["acc"])
     store.log_activity(o["acc"], "", "", o["title"], "sale", "ok", f"₹{o['price']} · digital product")
     acc = store.load_account(o["acc"]) or {}
     try:

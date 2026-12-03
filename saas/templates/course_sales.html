@@ -171,7 +171,8 @@ fbq('init', '{{ c.pixel }}'); fbq('track', 'PageView'); fbq('track', 'ViewConten
     <p class="msg" id="msg" role="status" aria-live="polite"></p>
     <div class="trust"><span>⚡ Instant access</span>{% if price or pwyw %}<span class="inr">🔒 UPI, cards, netbanking via Razorpay</span><span class="usd">🔒 International cards via Razorpay</span>{% endif %}<span>✉️ Login link emailed</span></div>
     {% else %}
-    <p class="msg">{{ "Enrolment is paused right now. Please check again soon." if c.paused else ("Enrolment opens soon." if c.status == "published" else "This course isn't published yet.") }}</p>
+    {% if mine and capped and not c.paused %}<p class="msg">👀 Only you see this: this month's sales limit on your plan is used up, so paid enrolment is off until the 1st. <a href="/app/billing">Upgrade</a> to open it again right away.</p>{% endif %}
+    <p class="msg">{{ "Enrolment is paused right now. Please check again soon." if c.paused or capped else ("Enrolment opens soon." if c.status == "published" else "This course isn't published yet.") }}</p>
     {% endif %}
     <p style="margin:0; font-size:13.5px; text-align:center" class="muted">Already enrolled? <a href="/learn">Sign in</a></p>
   </aside>

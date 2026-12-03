@@ -85,8 +85,8 @@ INDUSTRY = {
 
 FREE = {
     "title": "Free Instagram auto DM: what you get on free plans (2026)",
-    "description": "Free Instagram auto DM tools compared, and how to set up comment-to-DM for free with 1,000 DMs a month on {brand}.",
-    "answer": "You can auto DM people who comment on your Instagram reels for free. {brand}'s free plan sends 1,000 DMs a month with "
+    "description": "Free Instagram auto DM tools compared, and how to set up comment-to-DM for free with 300 DMs a month on {brand}.",
+    "answer": "You can auto DM people who comment on your Instagram reels for free. {brand}'s free plan sends 300 DMs a month with "
               "comment-to-DM on every reel and post, keyword DMs and Live comments, with no card and no time limit. Other tools with free "
               "plans include LinkDM, ReplyKaro, InstantDM and ReplyRush; they differ in DM limits and which features are free.",
     "sections": [
@@ -96,7 +96,7 @@ FREE = {
          "is permanent or a trial that ends.</p>"),
         ("Free plans compared (checked November 2026)",
          "<div class=\"scroll\"><table><thead><tr><th>Tool</th><th>Free plan</th><th>Good to know</th></tr></thead><tbody>"
-         "<tr><td><b>{brand}</b></td><td>1,000 DMs a month, forever</td><td>Comment-to-DM on every post, keyword DMs, Live comments, link in bio, 25 AI replies</td></tr>"
+         "<tr><td><b>{brand}</b></td><td>300 DMs a month, forever</td><td>Comment-to-DM on every post, keyword DMs, Live comments, link in bio, 25 AI replies</td></tr>"
          "<tr><td>LinkDM</td><td>About 1,000 DMs</td><td>Simple comment-to-DM; paid plans in dollars</td></tr>"
          "<tr><td>ReplyKaro</td><td>About 1,000 DMs</td><td>Indian tool; cheapest paid plan about ₹99</td></tr>"
          "<tr><td>InstantDM</td><td>About 500 DMs</td><td>Low-cost paid plans</td></tr>"
@@ -105,7 +105,7 @@ FREE = {
          "<tr><td>Meta Business Suite</td><td>Free</td><td>Basic automated replies; see <a href=\"/vs/meta-business-suite\">the comparison</a></td></tr>"
          "</tbody></table></div><p class=\"note\">From each tool's public pages, checked November 2026. Free plans change; check before relying on one.</p>"),
         ("What {brand}'s free plan includes",
-         "<ul><li><b>1,000 DMs every month</b>, reset monthly, no card needed and no trial that expires.</li>"
+         "<ul><li><b>300 DMs every month</b>, reset monthly, no card needed and no trial that expires.</li>"
          "<li><a href=\"/features/comment-to-dm\">Comment-to-DM</a> on any reel or post, all your posts, or your next post.</li>"
          "<li>Keyword DM automations, a welcome message and Live comment automation.</li>"
          "<li>Up to 3 link buttons or a choice menu, a follow-up offer, delays, once per person and message variations.</li>"
@@ -121,9 +121,9 @@ FREE = {
          "<li>Auto DM → Create automation → Comments on your post or reel. Pick the reel and a keyword like GUIDE.</li>"
          "<li>Write the DM, put your link on a button, and launch.</li></ol>"
          "<p>Detailed walkthrough: <a href=\"/guides/how-to-auto-dm-instagram-comments\">how to auto DM people who comment</a>.</p>"),
-        ("Is 1,000 DMs a month enough?",
-         "<p>For most accounts under about 10,000 followers, yes. One DM is used per person who comments your keyword (the public reply "
-         "doesn't count). If you post 3–4 keyword reels a month and each gets 100–250 keyword comments, you stay inside 1,000.</p>"
+        ("Is 300 DMs a month enough?",
+         "<p>To start, yes. One DM is used per person who comments your keyword (the public reply "
+         "doesn't count). If you post 2–3 keyword reels a month and each gets up to 100 keyword comments, you stay inside 300.</p>"
          "<p>You'll want more when a reel takes off. When you reach the limit, new DMs pause until next month or until you upgrade, and "
          "{brand} warns you when you've used 80%.</p>"),
         ("When to upgrade, and to what",
@@ -131,7 +131,7 @@ FREE = {
          "<tr><td>Only followers get the freebie (follow to unlock)</td><td>Creator ₹199</td></tr>"
          "<tr><td>Collect emails or WhatsApp numbers in the DM</td><td>Creator ₹199</td></tr>"
          "<tr><td>Story reply and mention automations</td><td>Creator ₹199</td></tr>"
-         "<tr><td>More than 1,000 DMs, AI replies every month</td><td>Creator ₹199</td></tr>"
+         "<tr><td>More than 300 DMs, AI replies every month</td><td>Creator ₹199</td></tr>"
          "<tr><td>Several Instagram accounts, Claude</td><td>Pro ₹599 / Agency ₹2,000</td></tr>"
          "</tbody></table></div><p>All plans: <a href=\"/pricing\">{brand} pricing</a>.</p>"),
         ("Free tools to avoid",
@@ -141,12 +141,12 @@ FREE = {
          "automation safe?</a></p>"),
     ],
     "faq": [
-        ("Is there a completely free Instagram auto DM tool?", "Yes. {brand}'s free plan is free forever with 1,000 DMs a month and no card. "
+        ("Is there a completely free Instagram auto DM tool?", "Yes. {brand}'s free plan is free forever with 300 DMs a month and no card. "
          "LinkDM, ReplyKaro, InstantDM and ReplyRush also have free plans."),
         ("Can I auto DM for free without a business account?", "You need a Creator or Business account, which is free to switch to in Instagram's settings."),
         ("Does Instagram itself offer free auto DMs?", "Instagram and Meta Business Suite have basic automated replies for messages. For comment-to-DM "
          "with keywords, follow gates and lead capture, creators use a tool on the official API."),
-        ("What happens when I hit 1,000 DMs?", "New DMs pause until the next month, or you can upgrade any time. Your automations and data stay."),
+        ("What happens when I hit 300 DMs?", "New DMs pause until the next month, or you can upgrade any time. Your automations and data stay."),
         ("Is the follow gate free?", "Follow to unlock is on Creator (₹199 a month) and above."),
     ],
 }
@@ -196,7 +196,7 @@ MANYCHAT_INR = {
          "card's forex charge.</li>"
          "<li>Do the same for a month where a reel went viral. That's the bill to plan for, not the quiet month.</li></ol>"
          "<p>With a flat-price tool the calculation is simpler: the plan price, whatever happens. On {brand}, Creator is ₹199 a month or "
-         "₹1,999 a year with GST included, and Pro (₹599) adds 3 accounts and Claude. The free plan covers 1,000 DMs a month if you want "
+         "₹1,999 a year with GST included, and Pro (₹599) adds 3 accounts and Claude. The free plan covers 300 DMs a month if you want "
          "to compare both tools on the same reel first.</p>"),
         ("Moving from ManyChat to a ₹ plan",
          "<p>Most Instagram creator setups in ManyChat are a few keyword automations. Recreate each one in {brand} (pick the reel, add the "
@@ -320,7 +320,7 @@ META = {
          "<tr><td>Follow-up offer hours later</td><td>Not built in</td><td>Yes</td></tr>"
          "<tr><td>AI answers from your FAQ in any language</td><td>FAQ answers to set questions</td><td>Yes, free-text questions, with hand-off</td></tr>"
          "<tr><td>Which reel brought followers and sales</td><td>Not built in</td><td>Yes, reel report and sales tracking</td></tr>"
-         "<tr><td>Price</td><td>Free</td><td>Free for 1,000 DMs; from ₹199</td></tr>"
+         "<tr><td>Price</td><td>Free</td><td>Free for 300 DMs; from ₹199</td></tr>"
          "</tbody></table></div>"),
         ("Can you use both?",
          "<p>Yes. Both connect to Instagram through Meta's official systems. Many creators keep Meta Business Suite for ads and the shared inbox, "
@@ -331,7 +331,7 @@ META = {
          "<ul><li><b>Meta Business Suite</b> if you answer most DMs yourself, run Facebook and Instagram together and only need a greeting and away message.</li>"
          "<li><b>{brand}</b> if your reels ask people to comment a keyword, you want followers and leads from that, and you want the DMs "
          "after it answered in Hinglish or any language without you.</li></ul>"
-         "<p>Start free: {brand}'s free plan includes 1,000 DMs a month. See <a href=\"/guides/free-instagram-auto-dm\">free Instagram auto DM options</a>.</p>"),
+         "<p>Start free: {brand}'s free plan includes 300 DMs a month. See <a href=\"/guides/free-instagram-auto-dm\">free Instagram auto DM options</a>.</p>"),
     ],
     "faq_extra": [
         ("Is Meta Business Suite auto reply free?", "Yes, it's free. It covers basic automated responses; keyword comment-to-DM, follow gates and lead capture need a tool like {brand}."),

@@ -15,7 +15,7 @@ CHECKED = "December 2026"
 # One row per tool, reused by every table on these pages (keep in step with seo_content.COMPARE)
 TOOLS = [
     # name, /vs page, free plan, entry paid price, how it's priced, AI
-    ("{brand}", "", "1,000 DMs a month", "₹199 / $9 a month (Creator)", "Flat, unlimited DMs", "300 AI replies on Creator"),
+    ("{brand}", "", "300 DMs a month", "₹199 / $9 a month (Creator)", "Flat, unlimited DMs", "300 AI replies on Creator"),
     ("ManyChat", "manychat", "Up to about 1,000 contacts", "About $15–17 a month", "By active contacts", "Paid add-on / higher plans"),
     ("LinkDM", "linkdm", "About 1,000 DMs, with branding", "About $19 a month", "Flat, DM caps per plan", "Limited"),
     ("SuperProfile AutoDM", "superprofile", "Basic AutoDM", "About ₹499 a month", "Plan plus fee on sales", "Limited"),
@@ -61,7 +61,7 @@ SWITCH = ("<ol><li>Write down your live automations: reel, keyword, DM text, lin
           "<p>On {brand} this takes about 10 minutes for three automations. See <a href=\"/guides/how-to-auto-dm-instagram-comments\">"
           "how to auto DM people who comment</a>.</p>")
 
-US_SHORT = ("<ul><li><b>Free:</b> 1,000 DMs a month, comment-to-DM on every reel and post, keyword DMs, 25 AI replies to try.</li>"
+US_SHORT = ("<ul><li><b>Free:</b> 300 DMs a month, comment-to-DM on every reel and post, keyword DMs, 25 AI replies to try.</li>"
             "<li><b>Creator ₹199 / $9 a month:</b> unlimited DMs, follow to unlock, email and WhatsApp capture, story replies, follow-ups, "
             "broadcasts, choice menus, 300 AI replies, Lead Qualifier agent, sales per reel.</li>"
             "<li><b>Pro ₹599 / $19:</b> 3 Instagram accounts, 2,000 AI replies, Brand Collab agent, Connect Claude.</li>"
@@ -115,7 +115,7 @@ LINKDM_ALT = {
         ("How to switch from LinkDM without losing a single DM", SWITCH),
     ],
     "faq": [
-        ("Is there a free LinkDM alternative?", "Yes. {brand}'s free plan sends 1,000 DMs a month with no card. ReplyKaro, InstantDM, ReplyRush and CreatorFlow also have free plans."),
+        ("Is there a free LinkDM alternative?", "Yes. {brand}'s free plan sends 300 DMs a month with no card. ReplyKaro, InstantDM, ReplyRush and CreatorFlow also have free plans."),
         ("What is the cheapest LinkDM alternative in India?", "ReplyKaro, from about ₹99 a month, for basic comment-to-DM. {brand} is ₹199 with AI replies, follow-ups and sales tracking included."),
         ("Does LinkDM have AI replies?", f"Its core product is keyword comment-to-DM; AI answering isn't its focus (checked {CHECKED}). {{brand}} includes an AI DM agent on every plan."),
         ("Can I use LinkDM and {brand} together?", "Only on different reels. Two tools on the same reel send two DMs; turn one off first."),
@@ -197,7 +197,7 @@ CHATFUEL_ALT = {
     ],
     "faq": [
         ("Does Chatfuel have a free plan?", f"Reviews checked in {CHECKED} report no full free plan; some mention a limited free tier without AI. Check Chatfuel's pricing page."),
-        ("What's a cheaper Chatfuel alternative for Instagram?", "{brand}: free for 1,000 DMs a month, then ₹199 / $9 a month with unlimited DMs and 300 AI replies."),
+        ("What's a cheaper Chatfuel alternative for Instagram?", "{brand}: free for 300 DMs a month, then ₹199 / $9 a month with unlimited DMs and 300 AI replies."),
         ("Is AI extra on {brand}?", "No. AI replies are included in every plan (25 to try on Free, 300 on Creator, 2,000 on Pro); extra packs are optional."),
     ],
 }
@@ -242,7 +242,7 @@ CANCEL_MANYCHAT = {
         ("Can I cancel ManyChat from the phone app?", "Only if you paid through the App Store or Google Play, and then you cancel in that store. Web subscriptions are cancelled at Settings → Billing on the web."),
         ("Will I get a refund?", "ManyChat usually keeps Pro on until the period ends rather than refunding part of it. Ask its support if you were charged by mistake."),
         ("Do my automations stop right away?", "No, they keep running on Pro until the paid period ends; after that Free plan limits apply."),
-        ("What's a cheaper alternative?", "{brand} is free for 1,000 DMs a month and ₹199 / $9 a month for unlimited DMs, with no per-contact pricing."),
+        ("What's a cheaper alternative?", "{brand} is free for 300 DMs a month and ₹199 / $9 a month for unlimited DMs, with no per-contact pricing."),
     ],
 }
 
@@ -262,7 +262,7 @@ BEST_INDIA = {
          "<li><b>Viral spikes.</b> A reel can get 20,000 comments in a day. Per-contact or per-DM pricing punishes that.</li></ul>"),
         ("Indian and global tools compared in ₹", tools_table(["{brand}", "ReplyKaro", "SuperProfile AutoDM", "Zorcha", "Influish", "ManyChat", "LinkDM", "InstantDM"])),
         ("{brand}",
-         "<p>Made in India for Instagram creators, coaches and small brands. Free plan with 1,000 DMs a month; Creator at ₹199 adds "
+         "<p>Made in India for Instagram creators, coaches and small brands. Free plan with 300 DMs a month; Creator at ₹199 adds "
          "unlimited DMs, follow to unlock, email and WhatsApp capture, story replies, follow-ups, broadcasts and an AI agent that replies "
          "in English, Hindi or Hinglish. Pay with UPI, cards or netbanking.</p>"
          + fig("reel-report", "ReplyInbox reel report showing views, comments, keyword uses, DMs sent and follows per reel",
@@ -288,7 +288,7 @@ BEST_INDIA = {
          "<li><b>Many channels incl. WhatsApp bots:</b> ManyChat.</li></ul>" + CHECKLIST),
     ],
     "faq": [
-        ("Which Instagram auto DM tool is free in India?", "{brand}, ReplyKaro, Zorcha and LinkDM all have free plans. {brand}'s free plan has 1,000 DMs a month with no card."),
+        ("Which Instagram auto DM tool is free in India?", "{brand}, ReplyKaro, Zorcha and LinkDM all have free plans. {brand}'s free plan has 300 DMs a month with no card."),
         ("Which tool replies in Hinglish?", "{brand}'s AI agent replies in the language the person writes in, including Hinglish and Hindi."),
         ("Can I pay with UPI?", "Yes on {brand} (Razorpay: UPI, cards, netbanking). Most Indian tools accept UPI; dollar tools usually need a card."),
         ("Is it safe for my account?", "Yes, if the tool uses Meta's official API and login. Never give any tool your password."),
@@ -308,7 +308,7 @@ MANYCHAT_VS_LINKDM = {
          "<li><b>Pick {brand}</b> if you want LinkDM's simplicity plus an AI agent, follow-ups and sales per reel, priced in ₹.</li></ul>"),
         ("Side by side",
          "<div class=\"scroll\"><table><thead><tr><th></th><th>ManyChat</th><th>LinkDM</th><th>{brand}</th></tr></thead><tbody>"
-         "<tr><td>Free plan</td><td>Up to about 1,000 contacts</td><td>About 1,000 DMs, with branding</td><td>1,000 DMs a month</td></tr>"
+         "<tr><td>Free plan</td><td>Up to about 1,000 contacts</td><td>About 1,000 DMs, with branding</td><td>300 DMs a month</td></tr>"
          "<tr><td>Paid from</td><td>About $15–17, rises with contacts</td><td>About $19</td><td>₹199 / $9, unlimited DMs</td></tr>"
          "<tr><td>Channels</td><td>Instagram, Messenger, WhatsApp, TikTok, Telegram</td><td>Instagram (and Facebook)</td><td>Instagram</td></tr>"
          "<tr><td>Builder</td><td>Visual flow builder</td><td>Simple form</td><td>Simple 4-step builder</td></tr>"
@@ -374,10 +374,10 @@ CHATFUEL = {
     "description": "{brand} vs Chatfuel for Instagram: pricing, free plan, AI credits, comment-to-DM and follow gate compared.",
     "answer": "Chatfuel is a chatbot platform for businesses across Instagram, WhatsApp, Facebook and websites; recent reviews report plans "
               "from about $20 a month with AI paid from a credit wallet and no full free plan. {brand} is built for Instagram creators: "
-              "free for 1,000 DMs, Creator at ₹199 / $9 with unlimited DMs and 300 AI replies included.",
+              "free for 300 DMs, Creator at ₹199 / $9 with unlimited DMs and 300 AI replies included.",
     "them": ["Business chatbot platform, many channels", "Business plan reported from about $20 a month, Agency about $100",
              "AI paid from a prepaid credit wallet", "No full free plan reported"],
-    "us": ["Free plan with 1,000 DMs a month", "Creator ₹199 / $9: unlimited DMs, 300 AI replies included",
+    "us": ["Free plan with 300 DMs a month", "Creator ₹199 / $9: unlimited DMs, 300 AI replies included",
            "Follow to unlock, email and WhatsApp capture", "Sales per reel", "₹ pricing with UPI"],
     "choose_them": "you run business bots across WhatsApp, Facebook, Instagram and a website from one place.",
     "choose_us": "you're an Instagram creator who wants comment-to-DM, followers and leads with AI included at a flat price.",
@@ -389,7 +389,7 @@ CHATFUEL = {
          "on multi-channel business bots, Chatfuel does more.</p>"),
         ("Pricing",
          "<div class=\"scroll\"><table><thead><tr><th></th><th>Chatfuel</th><th>{brand}</th></tr></thead><tbody>"
-         "<tr><td>Free</td><td>No full free plan reported</td><td>1,000 DMs a month, 25 AI replies to try</td></tr>"
+         "<tr><td>Free</td><td>No full free plan reported</td><td>300 DMs a month, 25 AI replies to try</td></tr>"
          "<tr><td>Entry plan</td><td>Business, about $20 a month (about $18 yearly)</td><td>Creator, ₹199 / $9 a month</td></tr>"
          "<tr><td>AI</td><td>Prepaid credit wallet</td><td>Included: 300 replies on Creator, 2,000 on Pro</td></tr>"
          "<tr><td>Several accounts</td><td>Agency, about $100 a month</td><td>Pro ₹599 (3), Agency ₹2,000 (10)</td></tr>"
@@ -433,10 +433,10 @@ INFLUISH = {
     "description": "{brand} vs Influish: Instagram DM automation price in ₹, free plan, AI replies, follow gate and lead capture compared.",
     "answer": "Influish markets itself as the cheapest Instagram DM automation in India, about ₹499 a year by its own blog, with a free plan "
               "and AI on higher plans. {brand} is ₹199 a month (₹1,999 a year) with unlimited DMs, follow to unlock, email and WhatsApp "
-              "capture, follow-ups and 300 AI replies included, plus a free plan with 1,000 DMs.",
+              "capture, follow-ups and 300 AI replies included, plus a free plan with 300 DMs.",
     "them": ["Very low yearly price (about ₹499 a year, by its own blog)", "Free plan", "AI features on higher plans (per its blog)",
              "Indian pricing"],
-    "us": ["Free plan with 1,000 DMs a month", "Creator ₹199: unlimited DMs, 300 AI replies", "Follow to unlock, email and WhatsApp capture",
+    "us": ["Free plan with 300 DMs a month", "Creator ₹199: unlimited DMs, 300 AI replies", "Follow to unlock, email and WhatsApp capture",
            "Follow-ups, broadcasts, menus", "Reel report and sales per automation"],
     "choose_them": "you only need a basic link sent and the lowest yearly price matters most.",
     "choose_us": "you want followers, leads and sales from your reels, with AI replies and reporting included.",
@@ -448,7 +448,7 @@ INFLUISH = {
          "features that make reels pay: follow to unlock, lead capture, a follow-up offer, an AI agent and sales per reel.</p>"),
         ("Side by side",
          "<div class=\"scroll\"><table><thead><tr><th></th><th>Influish</th><th>{brand}</th></tr></thead><tbody>"
-         "<tr><td>Free plan</td><td>Yes</td><td>Yes, 1,000 DMs a month</td></tr>"
+         "<tr><td>Free plan</td><td>Yes</td><td>Yes, 300 DMs a month</td></tr>"
          "<tr><td>Paid price</td><td>About ₹499 a year (its own blog)</td><td>₹199 a month / ₹1,999 a year</td></tr>"
          "<tr><td>Follow to unlock</td><td>Not confirmed by plan</td><td>Yes (Creator+)</td></tr>"
          "<tr><td>Email / WhatsApp capture</td><td>Not confirmed by plan</td><td>Yes (Creator+)</td></tr>"
@@ -462,7 +462,7 @@ INFLUISH = {
          "the link; and the AI answers the 50 people who ask \"price kya hai?\". On a ₹999 product, one extra sale pays for five months of Creator.</p>"
          + fig("sales", "ReplyInbox Sales page showing revenue and orders per automation and reel", "Sales per automation and reel.")),
         ("Free plans compared",
-         "<p>Both have a free plan, so you can try before paying. {brand}'s free plan sends 1,000 DMs a month with comment-to-DM on every "
+         "<p>Both have a free plan, so you can try before paying. {brand}'s free plan sends 300 DMs a month with comment-to-DM on every "
          "reel and post, keyword DMs, Live comment replies and 25 AI replies to see how the agent answers. Check Influish's free plan "
          "limits on its site. A good test: run the same keyword on two similar reels, one per tool, for a week, and compare DMs delivered, "
          "link taps and follows.</p>"),

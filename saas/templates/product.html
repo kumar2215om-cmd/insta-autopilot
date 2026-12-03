@@ -164,6 +164,7 @@ fbq('init', '{{ prod.pixel }}'); fbq('track', 'PageView'); fbq('track', 'ViewCon
     {% if why and why != "over" %}
     <div class="offbox mine"><span class="ic" aria-hidden="true">👀</span><div><b>Only you see this: why buyers can't pay yet</b>
       <p>{% if why == "payments_off" %}Payments aren't switched on for ReplyInbox stores yet. Nothing to do on your side.
+      {% elif why == "sales_cap" %}You've used this month's {{ sales_cap.limit }} sales on the {{ sales_cap.plan }} plan, so this page is off sale until the 1st. <a href="/app/billing">Upgrade to {{ sales_cap.next }} →</a> and it opens again right away.
       {% elif why == "verifying" %}Your bank account is still being verified. Selling starts when it's active. <a href="/app/payments">Check Payments →</a>
       {% else %}Add your bank account so money from sales reaches you. <a href="/app/payments">Add bank account →</a>{% endif %}</p></div></div>
     {% endif %}

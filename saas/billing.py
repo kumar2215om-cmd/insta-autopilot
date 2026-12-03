@@ -186,7 +186,7 @@ def status(user):
     return {"plan": plan, "plan_name": plans.PLANS[plan]["name"], "set_plan": user.get("plan") or "free",
             "until": until or None, "days_left": days_left, "expired": bool(until) and until < now and user.get("plan") != "free",
             "manual": user.get("plan") in plans.PAID and not until, "payments": user.get("payments", [])[:20],
-            "ready": ready(), "test": test_mode(),
+            "ready": ready(), "test": test_mode(), "trial_days": users.trial_days_left(user),
             "plans": {k: {"name": v["name"], "month": v["price"], "year": v["yearly"], "accounts": v["accounts"],
                           "ai_replies": v["ai_replies"], "monthly_dms": v["monthly_dms"]} for k, v in plans.PLANS.items() if k in plans.BUYABLE}}
 

@@ -27,7 +27,15 @@ RATE_LIMIT_BACKOFF = 15 * 60
 CANT_OPEN_THREAD = "2534001"  # Instagram refused to open a new DM thread from this comment
 
 # DMs per calendar month on the free plan (0 = no limit). Paid plans can raise it per account.
-FREE_MONTHLY_DMS = int(os.environ.get("FREE_MONTHLY_DMS", "1000"))
+FREE_MONTHLY_DMS = int(os.environ.get("FREE_MONTHLY_DMS", "300"))
+# Added to the link DM of Free accounts (once per flow, not on every message); Creator and up send without it
+FREE_FOOTER = "\n\n⚡ Sent via ReplyInbox · replyinbox.in"
+
+
+def with_footer(acc, text):
+    if plans.plan_of(acc) != "free" or os.environ.get("FREE_FOOTER", "on").lower() == "off":
+        return text
+    return text[:640 - len(FREE_FOOTER)] + FREE_FOOTER
 
 DEFAULT_COMMENT_REPLY = ("@{username} Check your DM 📩\n"
                          "@{username} Sent! Check your inbox 📥\n"
@@ -881,7 +889,7 @@ def handle_button(acc, igsid, payload):
 
 def send_final(acc, ig, recipient, key, rule, username):
     """The final DM itself: text plus its link buttons or menu. recipient is {"id": igsid} or {"comment_id": ...}."""
-    text = track_text(acc, key, rule["dm"].replace("{username}", username), rule)
+    text = with_footer(acc, track_text(acc, key, rule["dm"].replace("{username}", username), rule))
     menu = [m for m in rule.get("menu") or [] if m.get("title")][:3]
     if menu:
         ig.send_buttons(recipient, text, postbacks=[(m["title"], f"MENU|{key}|{i}") for i, m in enumerate(menu)])

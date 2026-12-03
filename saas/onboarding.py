@@ -97,9 +97,9 @@ STEPS = [
      "<p>I'll set up your first automation myself, free. You only need to connect your Instagram (2 minutes) so it "
      "can run.</p>{button}<p>Om</p>"),
     ("day13", 13, "Last email from me (your free plan stays)",
-     "1,000 free DMs a month, whenever you're ready.",
+     "300 free DMs a month, whenever you're ready.",
      "<p>Hi {name},</p><p>This is my last email about getting started, I don't want to crowd your inbox.</p>"
-     "<p>Your account stays open, and the <b>free plan stays free</b>: 1,000 DMs a month, comment-to-DM on every reel, "
+     "<p>Your account stays open, and the <b>free plan stays free</b>: 300 DMs a month, comment-to-DM on every reel, "
      "no card. If you ever upgrade, paying yearly gets you 2+ months free.</p>"
      "<p>Whenever your next reel is ready, your first automation is 2 minutes away.</p>{button}"
      "<p>Thanks for giving ReplyInbox a look. If something stopped you, I'd love to know: just reply.</p><p>Om</p>"),

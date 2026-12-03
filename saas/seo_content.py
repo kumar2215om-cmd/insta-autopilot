@@ -14,10 +14,10 @@ FEATURES = {
     "comment-to-dm": {
         "title": "Instagram comment-to-DM automation",
         "h1": "Comment-to-DM: send a DM to everyone who comments your keyword",
-        "description": "Automatically DM everyone who comments a keyword on your Instagram reel or post. Free plan with 1,000 DMs a month, official Meta API.",
+        "description": "Automatically DM everyone who comments a keyword on your Instagram reel or post. Free plan with 300 DMs a month, official Meta API.",
         "answer": "Comment-to-DM automation sends an Instagram DM to every person who comments a chosen keyword (for example GUIDE) "
                   "on your reel or post, usually with a link, and can reply to the comment publicly. {brand} does this on the "
-                  "official Meta API, on any post or only your next one, with 1,000 DMs a month free.",
+                  "official Meta API, on any post or only your next one, with 300 DMs a month free.",
         "sections": [
             ("How it works", "<ol><li>Pick the post or reel (or <b>any post</b>, or <b>your next post</b> before you publish it).</li>"
              "<li>Choose a keyword such as <code>GUIDE</code>. Plurals, capitals and emojis around it still match.</li>"
@@ -34,7 +34,7 @@ FEATURES = {
             ("Is comment-to-DM allowed by Instagram?", "Yes, when it uses Meta's official Instagram API. Instagram allows one private reply "
              "per comment within 7 days of the comment. {brand} uses the official API and never asks for your password."),
             ("Does it work on reels, posts and Lives?", "Yes. Reels and posts, comments on your Live, story replies and story mentions."),
-            ("How many DMs can I send for free?", "1,000 DMs a month on the free plan. Paid plans have no {brand} limit; Instagram's own hourly limits still apply."),
+            ("How many DMs can I send for free?", "300 DMs a month on the free plan. Paid plans have no {brand} limit; Instagram's own hourly limits still apply."),
         ],
     },
     "follow-to-unlock": {
@@ -196,7 +196,7 @@ COMPARE = {
         "answer": "InstantDM offers a free plan (about 500 DMs a month) and paid plans from about $9.99 a month, with follow-ups "
                   "on its higher plan. {brand} includes follow-ups, broadcasts and AI replies from $9 / ₹199 a month.",
         "them": ["Free plan around 500 DMs a month", "Paid from about $9.99/month", "Follow-ups and API on the higher plan"],
-        "us": ["Free plan with 1,000 DMs a month", "Follow-ups, menus and broadcast on Creator", "AI replies included", "₹ and $ pricing"],
+        "us": ["Free plan with 300 DMs a month", "Follow-ups, menus and broadcast on Creator", "AI replies included", "₹ and $ pricing"],
         "choose_them": "you prefer its interface or need its API on the higher plan.",
         "choose_us": "you want more included on the free and entry plans.",
     },
@@ -221,14 +221,14 @@ GUIDES = {
              "<li>Use a single short word (GUIDE, LINK, PROMPTS).</li><li>Add a follow gate to grow followers.</li>"
              "<li>Send a follow-up offer a few hours later.</li><li>Check which reel brought sales and repeat that format.</li></ul>"),
         ],
-        "faq": [("Is it free?", "Yes, {brand}'s free plan includes 1,000 DMs a month."),
+        "faq": [("Is it free?", "Yes, {brand}'s free plan includes 300 DMs a month."),
                 ("Will my account get banned?", "Tools on the official API, with natural message variations and Instagram's limits respected, are within the rules.")],
     },
     "instagram-dm-automation-pricing": {
         "title": "Instagram DM automation pricing compared (2026)",
         "description": "What Instagram DM automation tools cost in 2026: ManyChat, LinkDM, InstantDM, SuperProfile, Repli, ReplyKaro and {brand}.",
         "answer": "Instagram DM automation in 2026 costs from free (500–1,500 DMs a month) to about $9–$40 a month for "
-                  "creator plans. Indian tools are typically ₹99–₹499 a month. {brand} is free for 1,000 DMs a month and "
+                  "creator plans. Indian tools are typically ₹99–₹499 a month. {brand} is free for 300 DMs a month and "
                   "₹199 / $9 a month for unlimited DMs with AI replies included.",
         "sections": [
             ("Typical prices (checked " + CHECKED + ")", "<table><thead><tr><th>Tool</th><th>Free plan</th><th>Entry paid plan</th></tr></thead><tbody>"
@@ -238,7 +238,7 @@ GUIDES = {
              "<tr><td>SuperProfile AutoDM</td><td>Limited</td><td>About ₹499/month + fee on sales</td></tr>"
              "<tr><td>Repli</td><td>1 automation</td><td>₹249/month (comment-to-DM only)</td></tr>"
              "<tr><td>ReplyKaro</td><td>About 1,000 DMs</td><td>About ₹99/month</td></tr>"
-             "<tr><td><b>{brand}</b></td><td><b>1,000 DMs</b></td><td><b>₹199 / $9 a month, AI included</b></td></tr></tbody></table>"
+             "<tr><td><b>{brand}</b></td><td><b>300 DMs</b></td><td><b>₹199 / $9 a month, AI included</b></td></tr></tbody></table>"
              "<p class=\"note\">Prices change often. Check each tool's pricing page before buying.</p>"),
             ("How to compare", "<ul><li><b>Per-contact pricing</b> gets expensive when a reel goes viral; flat pricing doesn't.</li>"
              "<li>Check whether <b>AI replies</b> are included or sold as credits.</li><li>Check if the <b>follow gate</b> and "
@@ -284,7 +284,7 @@ COMPARE.update({
         "title": "ReplyRush alternative",
         "description": "{brand} vs ReplyRush: free plan, DM limits, follow gate, AI replies and pricing compared.",
         "answer": "ReplyRush prices by DM volume: a free plan of about 1,500 DMs a month (follow gate, comment replies and email "
-                  "capture are on paid plans), then about $10 for 7,500 DMs and $25 for 40,000. {brand} gives 1,000 free DMs and "
+                  "capture are on paid plans), then about $10 for 7,500 DMs and $25 for 40,000. {brand} gives 300 free DMs and "
                   "unlimited DMs from ₹199 / $9, with the follow gate and AI replies on Creator.",
         "them": ["Generous free DM count (about 1,500 a month)", "Paid plans capped by DM volume", "Instagram and Facebook",
                  "Follow gate and email capture on paid plans"],
@@ -297,10 +297,10 @@ COMPARE.update({
         "title": "CreatorFlow alternative",
         "description": "{brand} vs CreatorFlow: free plan, DM limits, follow-ups, AI and pricing for Instagram creators.",
         "answer": "CreatorFlow has a free plan of about 500 DMs a month and Pro around $15 for about 5,000 DMs, with flows of one "
-                  "DM plus an optional step. {brand} offers 1,000 free DMs, unlimited DMs from $9 / ₹199, and multi-step flows "
+                  "DM plus an optional step. {brand} offers 300 free DMs, unlimited DMs from $9 / ₹199, and multi-step flows "
                   "(follow gate, email or WhatsApp, menu, follow-up offer) plus AI replies.",
         "them": ["Free plan about 500 DMs", "Pro about $15/month for about 5,000 DMs", "Simple one-step flows", "Extra DM add-ons"],
-        "us": ["1,000 free DMs, unlimited from $9", "Multi-step flows: follow, email/WhatsApp, menu, follow-up", "AI replies included",
+        "us": ["300 free DMs, unlimited from $9", "Multi-step flows: follow, email/WhatsApp, menu, follow-up", "AI replies included",
                "Sales per reel"],
         "choose_them": "you want the simplest possible setup and send modest volumes.",
         "choose_us": "you want longer flows, AI replies and no DM cap for less.",
@@ -335,7 +335,7 @@ COMPARE.update({
         "title": "RapidDM alternative",
         "description": "{brand} vs RapidDM: Indian Instagram auto DM tools compared on price, follow gate and features.",
         "answer": "RapidDM is an Indian Instagram auto DM tool; public sources report prices from about ₹499 a month (some list "
-                  "dollar plans instead) with a follow gate and story replies. {brand} starts free (1,000 DMs) and is ₹199 a "
+                  "dollar plans instead) with a follow gate and story replies. {brand} starts free (300 DMs) and is ₹199 a "
                   "month for unlimited DMs, AI replies, follow-ups and sales tracking.",
         "them": ["Comment-to-DM, story replies, follow gate", "Paid plans reported around ₹499", "Short free trial"],
         "us": ["Free plan, no trial clock", "Creator ₹199 with AI replies", "Follow-ups, menus, broadcast", "Sales per reel and insights"],
@@ -369,7 +369,7 @@ GUIDES.update({
              "<li>Whether <b>follow gate, story replies and email capture</b> are on the plan you'll buy.</li>"
              "<li>Whether <b>AI replies</b> are included or sold as credits.</li><li>Whether you can see <b>which reel made sales</b>.</li></ul>"),
         ],
-        "faq": [("Which Instagram DM automation tool is free?", "Most have free plans of roughly 500–1,500 DMs a month, including {brand} (1,000 DMs a month)."),
+        "faq": [("Which Instagram DM automation tool is free?", "Most have free plans of a few hundred to about 1,500 DMs a month; {brand}'s has 300 DMs a month."),
                 ("Which is best for Indian creators?", "Look for ₹ pricing and UPI billing. {brand}, Repli, ReplyKaro and SuperProfile all price in ₹; {brand} includes AI replies from ₹199.")],
     },
     "manychat-alternatives": {
@@ -1111,7 +1111,7 @@ PILLARS = {
         ],
         "faq": [("What is Instagram DM automation?", "Software that sends Instagram DMs automatically when someone comments a keyword, replies to a story, mentions you or messages you, using Meta's official API."),
                 ("Is it allowed?", "Yes, when it uses the official Instagram API and follows Instagram's messaging rules."),
-                ("What do I need to start?", "An Instagram Business or Creator account and a tool such as {brand}; the free plan includes 1,000 DMs a month.")],
+                ("What do I need to start?", "An Instagram Business or Creator account and a tool such as {brand}; the free plan includes 300 DMs a month.")],
         "clusters": [("guide", "instagram-next-post-automation"), ("guide", "instagram-live-comment-automation"), ("guide", "instagram-welcome-message"), ("guide", "instagram-ice-breakers"), ("feature", "comment-to-dm"), ("feature", "story-replies"), ("guide", "how-to-auto-dm-instagram-comments"),
                      ("guide", "auto-reply-instagram-comments"), ("guide", "instagram-story-auto-reply"), ("guide", "instagram-comment-keyword-ideas"),
                      ("guide", "instagram-dm-limits"), ("guide", "is-instagram-dm-automation-safe"), ("guide", "why-instagram-dm-not-sent"),
@@ -1272,16 +1272,16 @@ def all_paths():
 PRICING = {
     "title": "Pricing: Instagram DM automation plans in ₹ and $",
     "h1": "{brand} pricing: Instagram DM automation from ₹0",
-    "description": "{brand} plans: Free (1,000 DMs a month), Creator ₹199, Pro ₹599 and Agency ₹2,000. Prices in ₹ and $, taxes included.",
+    "description": "{brand} plans: Free (300 DMs a month), Creator ₹199, Pro ₹599 and Agency ₹2,000. Prices in ₹ and $, taxes included.",
     "choose": [
-        ("Free", "You're testing comment-to-DM on a few reels. 1,000 DMs a month is enough for most accounts under 10k followers."),
+        ("Free", "You're testing comment-to-DM on a few reels. 300 DMs a month covers a few keyword reels."),
         ("Creator", "You want followers and leads, not just link clicks: follow to unlock, email and WhatsApp capture, story reply "
          "automations, no monthly DM limit, AI replies and the Lead Qualifier agent."),
         ("Pro", "Instagram is your full-time business: 3 accounts, 2,000 AI replies, run everything from Claude (MCP), and only 2% per sale."),
         ("Agency", "You manage 10 creator or brand accounts and want one Claude link and one bill for all of them."),
     ],
     "faq": [
-        ("Is there a free plan?", "Yes. The Free plan is ₹0 forever with 1,000 DMs a month, comment-to-DM on every reel and post, keyword DMs, "
+        ("Is there a free plan?", "Yes. The Free plan is ₹0 forever with 300 DMs a month, comment-to-DM on every reel and post, keyword DMs, "
          "Live comment automation, a link in bio page and 25 AI replies to try the AI agent. No card is needed."),
         ("Are taxes included in the price?", "Yes. Plan prices in ₹ include GST. Prices in $ are for buyers outside India."),
         ("Can I pay yearly?", "Yes. Yearly plans cost about 10 months' price for 12 months: Creator ₹1,999, Pro ₹5,999 and Agency ₹19,999 a year."),

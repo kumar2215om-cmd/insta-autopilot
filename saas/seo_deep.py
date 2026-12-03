@@ -18,7 +18,7 @@ def fig(img, alt, caption, size=WIDE):
 
 
 PLANS_TABLE = ("<div class=\"scroll\"><table><thead><tr><th>Plan</th><th>Price a month</th><th>DMs a month</th><th>What it adds</th></tr></thead><tbody>"
-               "<tr><td>Free</td><td>₹0</td><td>1,000</td><td>Comment-to-DM, keyword DMs, Live comments, link in bio, 25 AI replies to try</td></tr>"
+               "<tr><td>Free</td><td>₹0</td><td>300</td><td>Comment-to-DM, keyword DMs, Live comments, link in bio, 25 AI replies to try</td></tr>"
                "<tr><td>Creator</td><td>₹199 / $9</td><td>No monthly limit*</td><td>Follow to unlock, email and WhatsApp capture, story replies and mentions, 300 AI replies, Lead Qualifier agent, course extras</td></tr>"
                "<tr><td>Pro</td><td>₹599 / $19</td><td>No monthly limit*</td><td>3 accounts, 2,000 AI replies, Claude (MCP), 2% fee on sales</td></tr>"
                "<tr><td>Agency</td><td>₹2,000 / $59</td><td>No monthly limit*</td><td>10 accounts, 10,000 AI replies, one Claude link for all</td></tr>"
@@ -82,14 +82,14 @@ DEEP[("feature", "comment-to-dm")] = {
          "got the DM, opened the link and followed. That tells you which hook to reuse.</p>"
          + fig("reel-report", "Reel report showing a funnel per reel: views, comments, used the keyword, got the DM, link sent and followed to unlock",
                "The reel report: from views to followers for every reel with an automation.")),
-        ("Pricing", "<p>Comment-to-DM is on every plan, including Free with 1,000 DMs a month.</p>" + PLANS_TABLE),
+        ("Pricing", "<p>Comment-to-DM is on every plan, including Free with 300 DMs a month.</p>" + PLANS_TABLE),
     ],
     "faq": [
         ("Is comment-to-DM allowed by Instagram?", "Yes, when it uses Meta's official Instagram API. Instagram allows one private reply "
          "per comment within 7 days of the comment. {brand} uses the official API and never asks for your password."),
         ("Does it work on reels, posts and Lives?", "Yes: reels, photo and carousel posts, comments on your Live, plus story replies, story "
          "mentions and keyword DMs."),
-        ("How many DMs can I send for free?", "1,000 DMs a month on the free plan, and no {brand} limit on Creator and above "
+        ("How many DMs can I send for free?", "300 DMs a month on the free plan, and no {brand} limit on Creator and above "
          "(fair use). Instagram's own hourly limits still apply."),
         ("Can I use one keyword on all my posts?", "Yes. Choose \"any post\" when you create the automation, and every post and reel answers that keyword."),
         ("What if someone comments the keyword twice?", "Turn on \"once per person\" and they get one DM, not two. It's safer for your account too."),
@@ -260,7 +260,7 @@ DEEP[("compare", "manychat")] = {
          "single viral reel can add thousands of contacts in a weekend, and the bill follows.</p>"
          "<p>{brand} charges a flat price that doesn't change when a reel goes viral, in rupees or dollars:</p>"
          "<div class=\"scroll\"><table><thead><tr><th></th><th>ManyChat</th><th>{brand}</th></tr></thead><tbody>"
-         "<tr><td>Free plan</td><td>Yes, small contact limit</td><td>Yes, 1,000 DMs a month</td></tr>"
+         "<tr><td>Free plan</td><td>Yes, small contact limit</td><td>Yes, 300 DMs a month</td></tr>"
          "<tr><td>Entry paid plan</td><td>About $17/month, rises with contacts</td><td>₹199 / $9 (Creator)</td></tr>"
          "<tr><td>When a reel goes viral</td><td>Price can jump to the next contact tier</td><td>Same price (no DM cap from Creator up)</td></tr>"
          "<tr><td>AI replies</td><td>On higher plans or as an add-on</td><td>Included: 300 a month on Creator, 2,000 on Pro</td></tr>"
@@ -319,7 +319,7 @@ DEEP[("compare", "superprofile")] = {
     "sections": [
         ("Pricing compared",
          "<div class=\"scroll\"><table><thead><tr><th></th><th>SuperProfile</th><th>{brand}</th></tr></thead><tbody>"
-         "<tr><td>Plan with auto DM</td><td>About ₹499 a month (Creator)</td><td>Free (1,000 DMs), Creator ₹199</td></tr>"
+         "<tr><td>Plan with auto DM</td><td>About ₹499 a month (Creator)</td><td>Free (300 DMs), Creator ₹199</td></tr>"
          "<tr><td>Fee when you sell through it</td><td>Around 5% + GST</td><td>5% + GST; 2% + GST on Pro (₹599)</td></tr>"
          "<tr><td>Fee when you sell on your own page</td><td>Not applicable</td><td>None; sales tracking still works</td></tr>"
          "<tr><td>AI answers to DMs</td><td>AI features vary by plan</td><td>300 replies on Creator, 2,000 on Pro</td></tr>"
@@ -361,7 +361,7 @@ DEEP[("compare", "replykaro")] = {
     "sections": [
         ("Pricing compared",
          "<div class=\"scroll\"><table><thead><tr><th></th><th>ReplyKaro</th><th>{brand}</th></tr></thead><tbody>"
-         "<tr><td>Free plan</td><td>About 1,000 DMs a month</td><td>1,000 DMs a month</td></tr>"
+         "<tr><td>Free plan</td><td>About 1,000 DMs a month</td><td>300 DMs a month</td></tr>"
          "<tr><td>Cheapest paid plan</td><td>About ₹99 a month</td><td>₹199 (Creator, no DM limit)</td></tr>"
          "<tr><td>No monthly DM limit</td><td>Check current plans</td><td>₹199 (Creator), with 300 AI replies</td></tr>"
          "<tr><td>UPI billing</td><td>Yes</td><td>Yes, GST included</td></tr>"
@@ -414,7 +414,7 @@ DEEP[("guide", "manychat-alternatives")] = {
          "<li><b>Dollar billing and paid AI.</b> Billing is in US dollars by card, and AI features cost extra.</li></ul>"),
         ("The alternatives at a glance",
          "<div class=\"scroll\"><table><thead><tr><th>Tool</th><th>Free plan</th><th>Entry paid plan</th><th>Best for</th></tr></thead><tbody>"
-         "<tr><td><b>{brand}</b></td><td>1,000 DMs/month</td><td>₹199 / $9 with AI replies and follow to unlock</td><td>Creators who sell; follow gate, AI, sales per reel</td></tr>"
+         "<tr><td><b>{brand}</b></td><td>300 DMs/month</td><td>₹199 / $9 with AI replies and follow to unlock</td><td>Creators who sell; follow gate, AI, sales per reel</td></tr>"
          "<tr><td>LinkDM</td><td>About 1,000 DMs</td><td>About $19/month</td><td>Simple comment-to-DM, global</td></tr>"
          "<tr><td>InstantDM</td><td>About 500 DMs</td><td>About $9.99/month</td><td>Low-cost global plan</td></tr>"
          "<tr><td>ReplyRush</td><td>Free DMs</td><td>Plans by DM volume</td><td>Simple comment replies</td></tr>"
@@ -448,7 +448,7 @@ DEEP[("guide", "manychat-alternatives")] = {
          "off the ManyChat version for that reel so fans don't get two DMs. Step by step: <a href=\"/vs/manychat\">{brand} vs ManyChat</a>.</p>"),
     ],
     "faq": [
-        ("Is there a free ManyChat alternative?", "Yes. {brand}, LinkDM, ReplyRush, InstantDM and ReplyKaro have free plans; {brand}'s includes 1,000 DMs a month."),
+        ("Is there a free ManyChat alternative?", "Yes. {brand}, LinkDM, ReplyRush, InstantDM and ReplyKaro have free plans; {brand}'s includes 300 DMs a month."),
         ("What is the best ManyChat alternative in India?", "For creators who sell, {brand}: flat ₹199–₹599 pricing with UPI, an AI agent that "
          "replies in Hinglish, and sales tracking per reel. For the lowest price, ReplyKaro."),
         ("Which alternative includes AI replies?", "{brand} includes AI replies from the Creator plan (300 a month, ₹199). Many others sell AI separately or don't offer it."),
@@ -466,7 +466,7 @@ DEEP[("guide", "instagram-dm-automation-pricing")] = {
          "<tr><td>SuperProfile AutoDM</td><td>Limited</td><td>About ₹499/month</td><td>Plus a fee on sales</td></tr>"
          "<tr><td>Repli</td><td>1 automation</td><td>₹249/month</td><td>By plan</td></tr>"
          "<tr><td>ReplyKaro</td><td>About 1,000 DMs</td><td>About ₹99/month</td><td>By plan</td></tr>"
-         "<tr><td>{brand}</td><td>1,000 DMs</td><td>₹199 / $9</td><td>Flat; no DM cap</td></tr>"
+         "<tr><td>{brand}</td><td>300 DMs</td><td>₹199 / $9</td><td>Flat; no DM cap</td></tr>"
          "</tbody></table></div><p class=\"note\">Prices change often. Check each tool's pricing page before buying.</p>"),
         ("The four pricing models",
          "<ol><li><b>Per contact</b> (ManyChat): you pay for the number of people who interacted. Cheap when small, expensive after a viral reel.</li>"
@@ -492,9 +492,9 @@ DEEP[("guide", "instagram-dm-automation-pricing")] = {
          "<li><b>Extra accounts.</b> Managing two Instagram accounts can double the bill. On {brand}, Pro covers 3 and Agency 10.</li></ul>"),
         ("{brand}'s plans", PLANS_TABLE),
         ("Which plan do you actually need?",
-         "<ul><li><b>Just starting, under ~10k followers:</b> the free plan (1,000 DMs a month) is usually enough.</li>"
+         "<ul><li><b>Just starting:</b> the free plan (300 DMs a month) covers a few keyword reels.</li>"
          "<li><b>Growing followers and an email list:</b> Creator (₹199) adds follow to unlock and lead capture.</li>"
-         "<li><b>Reels regularly past 1,000 comments, or you sell:</b> Creator (₹199): no DM cap, AI replies, follow-ups.</li>"
+         "<li><b>Reels regularly past 300 keyword comments a month, or you sell:</b> Creator (₹199): no DM cap, AI replies, follow-ups.</li>"
          "<li><b>Full-time with several accounts:</b> Pro (₹599) or Agency (₹2,000).</li></ul>"
          "<p>See the full breakdown on the <a href=\"/pricing\">{brand} pricing page</a>.</p>"),
     ],
@@ -503,7 +503,7 @@ DEEP[("guide", "instagram-dm-automation-pricing")] = {
          "₹99–₹249 a month; {brand} is ₹199 with follow to unlock, no DM cap and AI replies included."),
         ("Is ManyChat expensive for Instagram?", "It can be, because its price rises with active contacts. For a creator with viral reels, a flat-price tool is usually cheaper."),
         ("Do I pay GST on top?", "{brand}'s ₹ prices include GST. Check other tools' pricing pages; dollar plans may add forex charges on Indian cards."),
-        ("Is a free plan enough?", "For many accounts under 10,000 followers, yes. Upgrade when reels regularly pass 1,000 comments a month or you need a follow gate."),
+        ("Is a free plan enough?", "To start, yes. Upgrade when your reels pass 300 keyword comments a month or you need a follow gate."),
     ],
 }
 
@@ -558,7 +558,7 @@ DEEP[("guide", "how-to-auto-dm-instagram-comments")] = {
          "<a href=\"/guides/why-instagram-dm-not-sent\">why an Instagram DM wasn't sent</a>.</p>"),
     ],
     "faq": [
-        ("Is it free?", "Yes, {brand}'s free plan includes 1,000 DMs a month and comment-to-DM on every reel and post."),
+        ("Is it free?", "Yes, {brand}'s free plan includes 300 DMs a month and comment-to-DM on every reel and post."),
         ("Will my account get banned?", "Tools on the official API, with natural message variations and Instagram's limits respected, are within the rules. "
          "Read <a href=\"/guides/is-instagram-dm-automation-safe\">is Instagram DM automation safe?</a>"),
         ("Can I auto DM on old reels?", "Yes, set up an automation on any reel; new comments get DMs. Past comments can get one only within 7 days."),
@@ -816,7 +816,7 @@ DEEP[("pillar", "instagram-dm-automation")] = {
          "<li>Create the automation: <a href=\"/guides/how-to-auto-dm-instagram-comments\">how to auto DM commenters</a>.</li>"
          "<li>Post the reel and say the keyword in the first 3 seconds.</li></ol>"),
         ("What it costs",
-         "<p>Most tools have a free plan (500–1,500 DMs a month) and paid plans from about ₹99 to $40 a month. {brand} is free for 1,000 DMs a "
+         "<p>Most tools have a free plan (500–1,500 DMs a month) and paid plans from about ₹99 to $40 a month. {brand} is free for 300 DMs a "
          "month; Creator is ₹199 with follow to unlock, no DM cap and AI replies. Compare in <a href=\"/guides/instagram-dm-automation-pricing\">"
          "Instagram DM automation pricing</a> or see <a href=\"/pricing\">{brand} pricing</a>.</p>"),
         ("Troubleshooting",

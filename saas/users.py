@@ -145,8 +145,9 @@ def claim(user, acc):
     if PLAN_ORDER.index(plans.plan_of({"plan": acc.get("plan")})) > PLAN_ORDER.index(user.get("plan") or "free"):
         user["plan"] = acc["plan"]
     acc["owner"] = user["id"]
+    start_trial(user)
     acc["plan"], acc["plan_until"] = user.get("plan") or "free", user.get("plan_until")
-    acc["starter_until"] = user.get("bonus_until")
+    acc["starter_until"] = creator_until(user)
     if acc["id"] not in user["accounts"]:
         user["accounts"].append(acc["id"])
     save(user)
@@ -168,16 +169,42 @@ def set_plan(user, plan, until=None):
     sync_plan(user)
 
 
+TRIAL_DAYS = int(os.environ.get("TRIAL_DAYS", "7"))  # Creator trial when a login connects its first account (0 = off)
+
+
+def start_trial(user):
+    """Gives a Free login a one-time Creator trial (the first time it connects an Instagram account). Doesn't save."""
+    if TRIAL_DAYS <= 0 or user.get("trial_used") or (user.get("plan") or "free") != "free":
+        return False
+    user["trial_used"] = True
+    user["trial_until"] = int(time.time() + TRIAL_DAYS * 86400)
+    return True
+
+
+def creator_until(user):
+    """Until when the login has Creator for free: referral months or the trial, whichever ends later."""
+    t = max((user or {}).get("bonus_until") or 0, (user or {}).get("trial_until") or 0)
+    return int(t) or None
+
+
+def trial_days_left(user):
+    """Days left of the Creator trial (0 = none running, or a paid plan / referral months cover it anyway)."""
+    t = (user or {}).get("trial_until") or 0
+    if t <= time.time() or (user.get("plan") or "free") != "free" or ((user.get("bonus_until") or 0) > t):
+        return 0
+    return max(1, int((t - time.time() + 86399) // 86400))
+
+
 def current_plan(user):
     """The plan in force now: a paid plan whose period ran out counts as Free."""
     return plans.plan_of({"plan": (user or {}).get("plan"), "plan_until": (user or {}).get("plan_until"),
-                          "starter_until": (user or {}).get("bonus_until")})
+                          "starter_until": creator_until(user)})
 
 
 def sync_plan(user):
     """Copies the login's plan (and any free Creator months from referrals) to each of its Instagram accounts."""
     for acc in accounts(user):
-        want = (user["plan"], user.get("plan_until"), user.get("bonus_until"))
+        want = (user["plan"], user.get("plan_until"), creator_until(user))
         if (acc.get("plan"), acc.get("plan_until"), acc.get("starter_until")) != want:
             acc["plan"], acc["plan_until"], acc["starter_until"] = want
             store.save_account(acc)

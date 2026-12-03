@@ -9,7 +9,7 @@ from seo_deep import WIZ, fig
 LANG = "hi-Latn"
 
 PLANS_HI = ("<div class=\"scroll\"><table><thead><tr><th>Plan</th><th>Price / mahina</th><th>DMs / mahina</th><th>Kya milta hai</th></tr></thead><tbody>"
-            "<tr><td>Free</td><td>₹0</td><td>1,000</td><td>Comment-to-DM, keyword DMs, Live comments, link in bio, 25 AI replies try karne ke liye</td></tr>"
+            "<tr><td>Free</td><td>₹0</td><td>300</td><td>Comment-to-DM, keyword DMs, Live comments, link in bio, 25 AI replies try karne ke liye</td></tr>"
             "<tr><td>Creator</td><td>₹199</td><td>Koi monthly limit nahi*</td><td>Follow to unlock, email aur WhatsApp number lena, story replies, 300 AI replies, Lead Qualifier agent, course extras</td></tr>"
             "<tr><td>Pro</td><td>₹599</td><td>Koi monthly limit nahi*</td><td>3 accounts, 2,000 AI replies, Claude (MCP), sale par sirf 2%</td></tr>"
             "<tr><td>Agency</td><td>₹2,000</td><td>Koi monthly limit nahi*</td><td>10 accounts, 10,000 AI replies</td></tr>"
@@ -25,7 +25,7 @@ HINGLISH_GUIDES = {
         "description": "Instagram auto DM kya hota hai, kaise kaam karta hai, kya ye safe hai aur creators isse followers, leads aur sales kaise banate hain.",
         "answer": "Instagram auto DM ek tool hai jo aapki taraf se apne aap DM bhejta hai, jab koi aapki reel par keyword comment kare (jaise "
                   "GUIDE), story ka reply kare ya aapko DM kare. Ye Meta ki official Instagram API par chalta hai, aapka password nahi maangta, "
-                  "aur {brand} par 1,000 DMs har mahine free hain.",
+                  "aur {brand} par 300 DMs har mahine free hain.",
         "sections": [
             ("Ek example se samjho",
              "<p>Aapne reel daali: <i>\"Maine 39 AI prompts ki list banayi hai, comment karo PROMPTS aur main DM kar dunga.\"</i> Rahul ne "
@@ -68,7 +68,7 @@ HINGLISH_GUIDES = {
             ("Kitna kharcha hai", PLANS_HI),
         ],
         "faq": [
-            ("Instagram auto DM free hai kya?", "Haan, {brand} ke free plan mein har mahine 1,000 DMs milte hain, bina card ke."),
+            ("Instagram auto DM free hai kya?", "Haan, {brand} ke free plan mein har mahine 300 DMs milte hain, bina card ke."),
             ("Kya iske liye business account chahiye?", "Creator ya Business account chahiye. Dono free hain aur kabhi bhi wapas switch kar sakte ho."),
             ("Kya account ban ho sakta hai?", "Official API wale tools, sirf maangne walon ko DM, aur messages mein variety rakhne se account safe rehta hai."),
             ("Auto DM aur AI reply mein kya fark hai?", "Auto DM keyword par fixed message bhejta hai. AI reply baaki sawaalon ka jawab aapke FAQ se, user ki bhasha mein deta hai."),
@@ -127,7 +127,7 @@ HINGLISH_GUIDES = {
             ("DM nahi gaya toh kya karein?", "Check karo keyword sahi hai, comment 7 din se purana nahi hai, aur Activity page dekho. "
              "<a href=\"/guides/why-instagram-dm-not-sent\">DM kyun nahi gaya</a> guide mein saare reasons hain."),
             ("Kya mobile se set kar sakte hain?", "Haan, {brand} phone ke browser mein chalta hai aur phone app ki tarah install bhi ho sakta hai."),
-            ("Kya ye free hai?", "Haan, free plan mein har mahine 1,000 DMs hain."),
+            ("Kya ye free hai?", "Haan, free plan mein har mahine 300 DMs hain."),
         ],
     },
 
@@ -293,22 +293,23 @@ HINGLISH_GUIDES.update({
     "instagram-dm-automation-free-mein": {
         "lang": LANG,
         "title": "Instagram DM automation free mein kaise karein",
-        "description": "Bina paise ke Instagram auto DM kaise chalayein: free plan mein kya milta hai, 1,000 DMs kaafi hain ya nahi, aur kab upgrade karein.",
-        "answer": "Haan, Instagram DM automation free mein ho sakta hai. {brand} ke free plan mein har mahine 1,000 DMs, har reel aur post "
+        "description": "Bina paise ke Instagram auto DM kaise chalayein: free plan mein kya milta hai, 300 DMs kaafi hain ya nahi, aur kab upgrade karein.",
+        "answer": "Haan, Instagram DM automation free mein ho sakta hai. {brand} ke free plan mein har mahine 300 DMs, har reel aur post "
                   "par comment-to-DM, keyword DMs aur Live comments milte hain, bina card ke aur bina trial khatam hone ke. Follow to unlock, "
                   "email capture aur story replies ke liye ₹199 ka Creator plan chahiye.",
         "sections": [
             ("Free plan mein kya milta hai",
-             "<ul><li><b>1,000 DMs har mahine</b>, hamesha ke liye free, card nahi chahiye.</li>"
+             "<ul><li><b>300 DMs har mahine</b>, hamesha ke liye free, card nahi chahiye.</li>"
              "<li>Comment-to-DM: koi bhi reel, saare posts, ya next post.</li>"
              "<li>Keyword DMs, welcome message aur Live comment automation.</li>"
              "<li>3 tak link buttons ya choice menu, follow-up offer, delay, once per person.</li>"
              "<li>Link in bio page, Leads, reel report aur giveaway picker.</li>"
              "<li>AI DM agent try karne ke liye 25 AI replies.</li>"
              "<li>Products aur courses bechna (5% + GST har sale par, koi monthly fee nahi).</li></ul>"),
-            ("Kya 1,000 DMs kaafi hain?",
-             "<p>10,000 se kam followers wale zyada accounts ke liye haan. Ek DM tab use hota hai jab koi keyword comment karta hai (public "
-             "reply count nahi hota). Mahine mein 3–4 keyword reels, har ek par 100–250 keyword comments, toh 1,000 ke andar rahoge.</p>"
+            ("Kya 300 DMs kaafi hain?",
+             "<p>Shuru karne ke liye haan. Ek DM tab use hota hai jab koi keyword comment karta hai (public "
+             "reply count nahi hota). Mahine mein 2–3 keyword reels, har ek par 100 tak keyword comments, toh 300 ke andar rahoge. "
+             "Reel viral hone lage toh ₹199 ka Creator plan lo: DMs ki koi limit nahi.</p>"
              "<p>Limit ke paas pahunchne par {brand} 80% par alert deta hai. Limit poori hone par naye DMs agle mahine tak ruk jaate hain, "
              "ya upgrade kar sakte ho. Automations aur data waise hi rehte hain.</p>"),
             ("Free mein set kaise karein",
@@ -320,7 +321,7 @@ HINGLISH_GUIDES.update({
              + "<p>Detail mein: <a href=\"" + H + "instagram-auto-dm-kaise-lagaye\">Instagram auto DM kaise lagaye</a>.</p>"),
             ("Doosre free tools",
              "<div class=\"scroll\"><table><thead><tr><th>Tool</th><th>Free plan</th></tr></thead><tbody>"
-             "<tr><td>{brand}</td><td>1,000 DMs / mahina, hamesha</td></tr>"
+             "<tr><td>{brand}</td><td>300 DMs / mahina, hamesha</td></tr>"
              "<tr><td>LinkDM</td><td>Lagbhag 1,000 DMs</td></tr><tr><td>ReplyKaro</td><td>Lagbhag 1,000 DMs</td></tr>"
              "<tr><td>InstantDM</td><td>Lagbhag 500 DMs</td></tr><tr><td>ManyChat</td><td>Chhoti contact limit</td></tr>"
              "</tbody></table></div><p class=\"note\">Har tool ke public page se, November 2026 mein check kiya. Free plans badalte rehte hain.</p>"
@@ -339,7 +340,7 @@ HINGLISH_GUIDES.update({
              "screen se connect ho aur jise kabhi bhi hata sako.</p>"),
         ],
         "faq": [
-            ("Kya sach mein hamesha free hai?", "Haan, free plan ka koi trial period nahi hai: har mahine 1,000 DMs, bina card ke."),
+            ("Kya sach mein hamesha free hai?", "Haan, free plan ka koi trial period nahi hai: har mahine 300 DMs, bina card ke."),
             ("Free plan mein AI hai?", "25 AI replies try karne ke liye. Creator plan (₹199) mein har mahine 300."),
             ("UPI se pay kar sakte hain?", "Haan, upgrade karte waqt UPI ya card, GST price mein included."),
             ("Free plan mein follow gate hai?", "Nahi, follow to unlock Creator (₹199) se shuru hota hai."),
@@ -569,7 +570,7 @@ HINGLISH_PILLAR = {
          "<li>Bechna hai: <a href=\"" + H + "instagram-dm-se-paise-kaise-kamaye\">DM se paise kaise kamaye</a>.</li></ol>"),
         ("Ek nazar mein",
          "<div class=\"scroll\"><table><thead><tr><th>Sawaal</th><th>Chhota jawab</th></tr></thead><tbody>"
-         "<tr><td>Free hai?</td><td>Haan, 1,000 DMs / mahina, bina card</td></tr>"
+         "<tr><td>Free hai?</td><td>Haan, 300 DMs / mahina, bina card</td></tr>"
          "<tr><td>Safe hai?</td><td>Official API wala tool, password nahi, sirf maangne walon ko DM</td></tr>"
          "<tr><td>Kitna time?</td><td>Pehli baar 5–10 minute</td></tr>"
          "<tr><td>Hindi mein AI reply?</td><td>Haan, Hindi, Hinglish aur kisi bhi bhasha mein</td></tr>"
@@ -579,7 +580,7 @@ HINGLISH_PILLAR = {
     ],
     "faq": [
         ("Instagram auto DM kya hota hai?", "Ek tool jo keyword comment, story reply ya DM par apne aap aapki taraf se DM bhejta hai, Meta ki official API se."),
-        ("Kya ye free mein ho sakta hai?", "Haan, {brand} ke free plan mein har mahine 1,000 DMs hain."),
+        ("Kya ye free mein ho sakta hai?", "Haan, {brand} ke free plan mein har mahine 300 DMs hain."),
         ("Kya Hinglish mein DM bhej sakte hain?", "Haan, message aap jaise chaho likh sakte ho, aur AI agent Hinglish mein jawab deta hai."),
     ],
     "clusters": [("guide", g) for g in ("instagram-auto-dm-kya-hai", "instagram-auto-dm-kaise-lagaye", "comment-par-automatic-dm-kaise-bheje",

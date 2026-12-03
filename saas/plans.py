@@ -47,23 +47,24 @@ FEATURE_NAMES = {"follow_gate": "Follow to unlock", "capture": "Email and WhatsA
 GATEWAY_PCT = float(os.environ.get("GATEWAY_FEE_PCT", "2.0"))
 
 # Per-plan limits (0 = none). assistant_day: Home AI questions a day; lead_agent / brand_agent: chats read a month;
-# course_emails: automatic course emails a month; video_gb: course video storage; team: team members.
+# course_emails: automatic course emails a month; video_gb: course video storage; team: team members;
+# sales_month: Store + course sales a month (see salescap.py).
 PLANS = {
-    "free": {"name": "Free", "price": 0, "yearly": 0, "monthly_dms": 1000, "ai_replies": 25, "ai_kind": "trial",
-             "accounts": 1, "sale_fee_pct": 5.0, "pass_gateway": False,
+    "free": {"name": "Free", "price": 0, "yearly": 0, "monthly_dms": 300, "ai_replies": 25, "ai_kind": "trial",
+             "accounts": 1, "sales_month": 10, "sale_fee_pct": 5.0, "pass_gateway": False,
              "assistant_day": 2, "lead_agent": 0, "brand_agent": 0, "course_emails": 0, "video_gb": 0, "team": 0},
     # Retired: kept only so the logins that already have it keep it until their paid period ends (see BUYABLE)
     "starter": {"name": "Starter", "price": 149, "yearly": 1499, "monthly_dms": 3000, "ai_replies": 25, "ai_kind": "trial",
-                "accounts": 1, "sale_fee_pct": 5.0, "pass_gateway": False,
+                "accounts": 1, "sales_month": 50, "sale_fee_pct": 5.0, "pass_gateway": False,
                 "assistant_day": 3, "lead_agent": 0, "brand_agent": 0, "course_emails": 0, "video_gb": 0, "team": 0},
     "creator": {"name": "Creator", "price": 199, "yearly": 1999, "monthly_dms": 0, "ai_replies": 300, "ai_kind": "month",
-                "accounts": 1, "sale_fee_pct": 5.0, "pass_gateway": False,
+                "accounts": 1, "sales_month": 50, "sale_fee_pct": 5.0, "pass_gateway": False,
                 "assistant_day": 10, "lead_agent": 50, "brand_agent": 0, "course_emails": 1000, "video_gb": 0, "team": 1},
     "pro": {"name": "Pro", "price": 599, "yearly": 5999, "monthly_dms": 0, "ai_replies": 2000, "ai_kind": "month",
-            "accounts": 3, "sale_fee_pct": 2.0, "pass_gateway": True,
+            "accounts": 3, "sales_month": 0, "sale_fee_pct": 2.0, "pass_gateway": True,
             "assistant_day": 25, "lead_agent": 300, "brand_agent": 100, "course_emails": 5000, "video_gb": 10, "team": 2},
     "agency": {"name": "Agency", "price": 2000, "yearly": 19999, "monthly_dms": 0, "ai_replies": 10000, "ai_kind": "month",
-               "accounts": 10, "sale_fee_pct": 2.0, "pass_gateway": True,
+               "accounts": 10, "sales_month": 0, "sale_fee_pct": 2.0, "pass_gateway": True,
                "assistant_day": 60, "lead_agent": 1500, "brand_agent": 500, "course_emails": 20000, "video_gb": 50, "team": 5},
 }
 PAID = ("starter", "creator", "pro", "agency")
@@ -128,7 +129,7 @@ def view(acc):
     """What the dashboard needs to show locks: {feature: True/False}, the limits and each feature's plan."""
     return {"plan": plan_of(acc), "locks": LOCKS_ON, "has": {f: has(acc, f) for f in FEATURES},
             "needs": {f: needs(f) for f in FEATURES}, "limits": {k: limit(acc, k) for k in ("assistant_day", "lead_agent", "brand_agent",
-                                                                                           "course_emails", "video_gb", "team")}}
+                                                                                           "course_emails", "video_gb", "team", "sales_month")}}
 
 
 def platform_fee(acc, amount, gateway_fee=None):

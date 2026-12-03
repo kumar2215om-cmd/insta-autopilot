@@ -296,7 +296,12 @@ async function loadBanners() {
     if (me.account.paused) b.push(`<div class="banner info">Automation is paused: comments and DMs aren't answered. Resume it in Settings.</div>`);
     if (me.billing && me.billing.kind === "soon") b.push(`<div class="banner info">Your ${esc(me.billing.plan)} plan ends in ${me.billing.days} day${me.billing.days === 1 ? "" : "s"}. <a href="/app/billing">Renew now</a> to keep everything running.</div>`);
     if (me.billing && me.billing.kind === "expired") b.push(`<div class="banner bad">Your ${esc(me.billing.plan)} plan has ended, so you're on Free. <a href="/app/billing">Renew</a> to get your limits back.</div>`);
-    if (me.dm_limit && me.dms_this_month >= me.dm_limit) b.push(`<div class="banner bad">You've used this month's ${fmt(me.dm_limit)} free DMs. New comments still get the public reply.</div>`);
+    if (me.dm_limit && me.dms_this_month >= me.dm_limit) b.push(`<div class="banner bad">You've used this month's ${fmt(me.dm_limit)} free DMs. New comments still get the public reply. <a href="/app/billing">Upgrade to Creator</a> for no DM limit.</div>`);
+    if (me.trial_days) b.push(`<div class="banner info">🎁 Creator trial: ${me.trial_days} day${me.trial_days === 1 ? "" : "s"} left. Follow to unlock, email capture and no DM limit are on. <a href="/app/billing">Keep Creator for ₹199/month</a></div>`);
+    const s = me.sales;
+    if (s && s.status === "warn") b.push(`<div class="banner info">🎉 ${s.used} of ${s.limit} sales this month on ${esc(s.plan)}. <a href="/app/billing">Move to ${esc(s.next)}</a> to keep selling without a limit.</div>`);
+    if (s && s.status === "grace") { const d = Math.max(1, Math.round((s.grace_until * 1000 - Date.now()) / 864e5)); b.push(`<div class="banner bad">You've reached ${s.limit} sales this month. Your pages keep selling for ${d} more day${d === 1 ? "" : "s"}, then show "not on sale" until the 1st. <a href="/app/billing">Upgrade to ${esc(s.next)}</a></div>`); }
+    if (s && s.status === "closed") b.push(`<div class="banner bad">This month's ${s.limit} sales are used up, so your product and course pages show "not on sale" until the 1st. <a href="/app/billing">Upgrade to ${esc(s.next)}</a> to open them now.</div>`);
     $("banners").innerHTML = b.join("");
     const w = $("navWaiting");
     if (w) { w.hidden = !me.inbox_waiting; w.textContent = me.inbox_waiting; w.title = `${me.inbox_waiting} chats need you`; }
