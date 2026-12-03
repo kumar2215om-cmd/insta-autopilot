@@ -369,6 +369,12 @@ def _https(v):
     return v if v.startswith("https://") else ""
 
 
+def _img(v):
+    """A cover image: an https link or one uploaded here (/f/<id>/<name>)."""
+    v = str(v or "").strip()
+    return v if re.fullmatch(r"https://[^\s<>\"'`()\\]+", v) or re.fullmatch(r"/f/[\w-]{6,20}/[\w.-]{1,100}", v) else ""
+
+
 def _int(v, lo, hi, default):
     try:
         n = int(float(str(v).strip()))
@@ -533,7 +539,7 @@ def save_product(acc, data):
         raise ShopError("Price must be between ₹10 and ₹1,00,000.")
     p = {**(cur or {"id": secrets.token_hex(5), "created": int(time.time()), "sales": 0, "revenue": 0}),
          "type": kind, "title": title, "price": price, "desc": str(data.get("desc", "")).strip()[:2000],
-         "cover": _https(data.get("cover")), "enabled": data.get("enabled", True) is not False,
+         "cover": _img(data.get("cover")), "enabled": data.get("enabled", True) is not False,
          "file_id": str(data.get("file_id") or (cur or {}).get("file_id") or ""),
          "file_name": str(data.get("file_name") or (cur or {}).get("file_name") or "")[:100]}
     if data.get("remove_file"):
