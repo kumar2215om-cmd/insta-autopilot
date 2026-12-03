@@ -2702,6 +2702,17 @@ class SaasTest(unittest.TestCase):
         prod = self.c.put("/api/shop/products", json={"title": "Prompt Pack", "price": "₹499", "desc": "39 prompts", **up}).get_json()["product"]
         page = anon.get(f"/creator/p/{prod['id']}").get_data(as_text=True)
         self.assertIn("Buy now · ₹499", page)
+        # readable link name from the title; the old id link keeps working; names stay unique per account
+        self.assertEqual(prod["slug"], "prompt-pack")
+        self.assertIn("Buy now · ₹499", anon.get("/creator/p/prompt-pack").get_data(as_text=True))
+        self.assertTrue(self.c.get("/api/shop").get_json()["products"][0]["url"].endswith("/creator/p/prompt-pack"))
+        other = self.c.put("/api/shop/products", json={"title": "Prompt pack!", "price": "99", **up}).get_json()["product"]
+        self.assertEqual(other["slug"], "prompt-pack-2")
+        self.assertIn("already uses", self.c.put("/api/shop/products", json={**other, "slug": "Prompt Pack"}).get_json()["error"])
+        self.assertEqual(self.c.put("/api/shop/products", json={**other, "slug": "AI Viral Prompts"}).get_json()["product"]["slug"], "ai-viral-prompts")
+        self.assertEqual(anon.get("/creator/p/ai-viral-prompts").status_code, 200)
+        self.assertEqual(anon.get(f"/creator/p/{other['id']}").status_code, 200)
+        self.assertEqual(self.c.delete(f"/api/shop/products/{other['id']}", json={}).status_code, 200)
         # order: amount from the product, creator's share transferred to the linked account
         o = anon.post(f"/creator/p/{prod['id']}/order", json={"email": "Fan@Mail.com"}).get_json()
         self.assertEqual((o["order_id"], o["amount"]), ("order_S1", 49900))

@@ -78,6 +78,7 @@
   .days { display:flex; gap:10px; flex-wrap:wrap; font-weight:700; font-size:14px; }
   .tbl td.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   @media (max-width:700px) { .grid2 { grid-template-columns:1fr; } .prod { grid-template-columns:56px minmax(0, 1fr); } .prod .cv { width:56px; height:56px; } .prod .acts { grid-column:1 / -1; justify-content:flex-start; } }
+.slugrow{display:flex;align-items:center;gap:2px;flex-wrap:wrap}.slugrow input{flex:1;min-width:140px}
 </style>
 {% endblock %}
 {% block content %}
@@ -96,6 +97,9 @@
     <!-- 1. page details -->
     <div class="pane grid2" data-pane="page">
       <div class="full"><label class="f" for="eName">Title</label><input type="text" id="eName" maxlength="100" placeholder="e.g. 39 AI video prompts pack"></div>
+      <div class="full"><label class="f" for="eSlug">Link</label>
+        <div class="slugrow"><span class="muted small" id="eSlugBase"></span><input type="text" id="eSlug" maxlength="60" placeholder="ai-viral-prompts" autocapitalize="off" spellcheck="false"></div>
+        <p class="hint" style="margin:4px 0 0">Short and clear, like <code>ai-viral-prompts</code>. Old links keep working if you change it.</p></div>
       <div class="full"><span class="f">Cover image <span class="muted">(optional; 16:10 looks best)</span></span>
         <div class="cover"><div class="cvprev" id="eCvPrev" aria-hidden="true">🖼</div>
           <div class="cvside"><label class="btn ghost sm"><input type="file" id="eCvFile" class="sr-only" accept="image/png,image/jpeg,image/webp,image/gif">⬆ Upload image</label>
@@ -202,7 +206,8 @@
 {% block scripts %}
 {% if role == "owner" or acc.demo %}
 <script>
-let S = null, editing = null, upFile = null, ptype = "file";
+let S = null, editing = null, upFile = null, ptype = "file", slugAuto = true;
+const slugify = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
 const TYPE_LABEL = {file: "📦 File", locked: "🔒 Locked", event: "🎟 Event", booking: "🗓 1:1 booking"};
 function setType(t) {
   ptype = t;
@@ -327,7 +332,8 @@ function openEdit(p) {
   editing = p || null; upFile = p ? {file_id: p.file_id, file_name: p.file_name} : null;
   $("editCard").hidden = false; $("eTitle").textContent = p ? "Edit product" : "New product";
   $("ePreview").hidden = !p; if (p) $("ePreview").href = p.url;
-  $("eName").value = p ? p.title : ""; $("ePrice").value = p ? p.price : ""; $("eCover").value = p ? p.cover || "" : ""; $("eDesc").value = p ? p.desc : ""; cover();
+  $("eName").value = p ? p.title : ""; $("eSlug").value = p ? p.slug || "" : ""; slugAuto = !p || !p.slug;
+  $("eSlugBase").textContent = location.host + "/" + (S.username || "") + "/p/"; $("ePrice").value = p ? p.price : ""; $("eCover").value = p ? p.cover || "" : ""; $("eDesc").value = p ? p.desc : ""; cover();
   $("eBen").value = p ? (p.benefits || []).join("\n") : ""; $("eBtn").value = p ? p.button || "" : "";
   $("eShowAbout").checked = p ? p.show_about !== false : true; $("eAbout").value = p ? p.about || "" : "";
   $("eFaqs").innerHTML = ""; (p ? p.faqs || [] : []).forEach(faqRow);
@@ -367,10 +373,13 @@ $("eFile").onchange = async () => {
     upFile = d; $("eFileName").textContent = `📎 ${d.file_name} ✓`;
   } catch (err) { $("eFileName").textContent = "Choose a file"; $("eMsg").textContent = err.message; }
 };
+$("eName").addEventListener("input", () => { if (slugAuto) $("eSlug").value = slugify($("eName").value); });
+$("eSlug").addEventListener("input", () => { slugAuto = false; });
+$("eSlug").addEventListener("blur", () => { $("eSlug").value = slugify($("eSlug").value); });
 $("eForm").onsubmit = async (e) => {
   e.preventDefault();
   try {
-    const r = await api("/api/shop/products", {method: "PUT", body: JSON.stringify({id: editing ? editing.id : "", type: ptype, title: $("eName").value, price: $("ePrice").value,
+    const r = await api("/api/shop/products", {method: "PUT", body: JSON.stringify({id: editing ? editing.id : "", type: ptype, title: $("eName").value, slug: $("eSlug").value, price: $("ePrice").value,
       cover: $("eCover").value, desc: $("eDesc").value, enabled: $("eOn").checked, content: $("eContent").value, start: $("eStart").value,
       minutes: $("eMin").value, capacity: $("eCap").value, join_url: $("eJoin").value, from: $("eFrom").value, to: $("eTo").value,
       ahead: $("eAhead").value, notice: $("eNotice").value, days: [...document.querySelectorAll("#eDays input:checked")].map(c => +c.value),
