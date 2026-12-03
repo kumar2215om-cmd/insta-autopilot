@@ -92,6 +92,8 @@
   .prod .acts { grid-column:2 / -1; justify-content:flex-start; }
   @media (max-width:900px) { .kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
   @media (max-width:700px) { .prod .nums { grid-column:1 / -1; } .prod .nums div { flex:1; min-width:0; } .kpis .n { font-size:24px; } }
+  .bad { outline:2px solid var(--coral, #FF5B3A) !important; outline-offset:1px; border-radius:10px; }
+  #eMsg { color:#E5484D; font-weight:600; }
 </style>
 {% endblock %}
 {% block content %}
@@ -402,8 +404,23 @@ $("eFile").onchange = async () => {
 $("eName").addEventListener("input", () => { if (slugAuto) $("eSlug").value = slugify($("eName").value); });
 $("eSlug").addEventListener("input", () => { slugAuto = false; });
 $("eSlug").addEventListener("blur", () => { $("eSlug").value = slugify($("eSlug").value); });
+// a save error points at its field: open that tab, highlight the box, and say it where the creator is looking
+const ERR_FIELDS = [[/^Give the product a title/, "eName"], [/^Price must be/, "ePrice"], [/link name/i, "eSlug"], [/^Upload the file/, "eDrop"],
+  [/^Add the content/, "eContent"], [/event date/, "eStart"], [/^Set your hours/, "eFrom"], [/day of the week/, "eDays"], [/US\$ price/, "eUsd"],
+  [/GSTIN/, "eGstin"], [/^Bump offer: pick/, "eBumpId"], [/^Bump offer: enter/, "eBumpPrice"]];
+function showSaveError(msg) {
+  $("eMsg").textContent = msg; toast(msg);
+  const hit = ERR_FIELDS.find(([re]) => re.test(msg)), el = hit && $(hit[1]);
+  if (!el) return;
+  const pane = el.closest("[data-pane]"); if (pane) tab(pane.dataset.pane);
+  el.classList.add("bad"); el.scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  if (el.focus) el.focus({preventScroll: true});
+  el.addEventListener("input", () => el.classList.remove("bad"), {once: true});
+}
 $("eForm").onsubmit = async (e) => {
-  e.preventDefault();
+  e.preventDefault(); $("eMsg").textContent = "";
+  const price = +String($("ePrice").value).replace(/[₹,\s]/g, "");
+  if (!(price >= 10 && price <= 100000)) { showSaveError("Price must be between ₹10 and ₹1,00,000."); return; }
   try {
     const r = await api("/api/shop/products", {method: "PUT", body: JSON.stringify({id: editing ? editing.id : "", type: ptype, title: $("eName").value, slug: $("eSlug").value, price: $("ePrice").value,
       cover: $("eCover").value, desc: $("eDesc").value, enabled: $("eOn").checked, content: $("eContent").value, start: $("eStart").value,
@@ -421,7 +438,7 @@ $("eForm").onsubmit = async (e) => {
       ...(upFile || {})})});
     toast("Product saved ✓"); await load();
     const saved = S.products.find(x => x.id === r.product.id); if (saved) { editing = saved; $("ePreview").hidden = false; $("ePreview").href = saved.url; $("eTitle").textContent = "Edit product"; }
-  } catch (err) { $("eMsg").textContent = err.message; }
+  } catch (err) { showSaveError(err.message); }
 };
 document.addEventListener("click", async (e) => {
   const c = e.target.closest("[data-copy]");
