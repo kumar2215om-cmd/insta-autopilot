@@ -1070,10 +1070,23 @@ def connect_page():
         return redirect(url_for("signin_page"))
     accs = [{**a, "pic": avatar_url(a)} for a in users.accounts(user)]
     ref = pending_ref(user) if not accs and not user.get("referred_by") else ""
+    pre = request.args.get("pre") if request.args.get("pre") in ("pro", "personal", "unsure", "switched") else ""
+    if pre and not accs:  # what they said about their account type, before going to Instagram (for /owner's funnel)
+        funnel.note("said_pro" if pre in ("pro", "switched") else "said_personal", user)
+        if pre == "switched":
+            funnel.note("switched", user)
+    inapp = in_app_browser()
     return render_template("connect.html", user=user, accounts=accs, limit=users.limit(user), locks=plans.LOCKS_ON,
                            invited_by=ref, show_invite=not accs and not user.get("referred_by"),
                            tried=not accs and bool(user.get("connect_clicked")),
-                           error=request.args.get("error", ""), why=request.args.get("why", ""), ready=bool(IG_APP_ID))
+                           error=request.args.get("error", ""), why=request.args.get("why", ""), ready=bool(IG_APP_ID),
+                           pre=pre, inapp=inapp, ios="iPhone" in request.user_agent.string or "iPad" in request.user_agent.string)
+
+
+def in_app_browser():
+    """'Instagram' / 'Facebook' when the page is open in that app's built-in browser (its login often asks for a password), else ''."""
+    ua = request.user_agent.string or ""
+    return "Instagram" if "Instagram" in ua else "Facebook" if ("FBAN" in ua or "FBAV" in ua) else ""
 
 
 # ---------- Connect an Instagram account (Instagram business login) ----------
@@ -1088,6 +1101,8 @@ def login():
         return redirect(url_for("connect_page", error="Instagram connect isn't set up yet. Please try again later."))
     session["oauth_state"] = state = make_state(user)
     funnel.note("clicked", user)
+    if in_app_browser():
+        funnel.note("inapp", user)
     if not users.accounts(user):  # for the Connect page's "stuck?" help and the one-time "stuck" email
         user["connect_clicked"] = int(time.time())
         users.save(user)

@@ -49,6 +49,16 @@
   details.switch[open] { border-color:var(--blue); }
   details.switch ol { margin:10px 0 6px; padding-left:20px; display:grid; gap:6px; }
   details.switch p { margin:0; }
+  .check { border:1.5px solid var(--line); border-radius:16px; padding:16px; margin:0 0 14px; font-size:14.5px; }
+  .check ol { margin:10px 0 8px; padding-left:20px; display:grid; gap:6px; }
+  .opts { display:grid; gap:8px; }
+  .opt { display:grid; grid-template-columns:28px 1fr; column-gap:8px; align-items:center; padding:12px 14px; border:1.5px solid var(--line); border-radius:14px;
+         text-decoration:none; color:var(--ink); background:#fff; }
+  .opt:hover, .opt:focus-visible { border-color:var(--blue); }
+  .opt span { grid-row:span 2; font-size:20px; } .opt small { color:var(--mute); font-size:12.5px; }
+  .tips { background:#F5F7FF; border:1px solid #D9DEFF; border-radius:14px; padding:12px 14px; margin:0 0 14px; font-size:14px; }
+  .tips p { margin:0 0 8px; } .tips p:last-child { margin:0; }
+  .tips .inapp { background:#FFF8E6; border:1px solid #F5D48A; border-radius:10px; padding:8px 10px; }
   .fine { text-align:center; font-size:12.5px; margin:16px 0 0; }
 </style>
 </head>
@@ -83,11 +93,41 @@
         </ol>
         {% if contact_email %}<p class="muted small">Still not working? Email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> with a screenshot of where it stops.</p>{% endif %}
       </div>
-      {% elif not accounts %}
-      <p class="pw muted">Instagram asks you to log in once. Keep your Instagram password handy
-        (<a href="https://www.instagram.com/accounts/password/reset/" target="_blank" rel="noopener">forgot it?</a>).</p>
+      {% endif %}
+      {% if not accounts and not pre and not tried %}
+      <div class="check" id="check">
+        <b>Quick check before Instagram (10 seconds)</b>
+        <p class="muted small" style="margin:4px 0 12px">What type is the Instagram account you want to connect?</p>
+        <div class="opts">
+          <a class="opt" href="/connect?pre=pro"><span aria-hidden="true">✅</span><b>Creator or Business</b><small>My profile shows "Professional dashboard"</small></a>
+          <a class="opt" href="/connect?pre=personal"><span aria-hidden="true">👤</span><b>Personal</b><small>A normal account</small></a>
+          <a class="opt" href="/connect?pre=unsure"><span aria-hidden="true">🤔</span><b>Not sure</b><small>Show me how to check</small></a>
+        </div>
+      </div>
+      {% elif not accounts and pre in ("personal", "unsure") %}
+      <div class="check" id="switchBox">
+        <b>{{ "First, switch it to Creator (free, 30 seconds)" if pre == "personal" else "How to check, and switch if needed" }}</b>
+        {% if pre == "unsure" %}<p class="muted small" style="margin:6px 0 0">Open your Instagram profile. If you see <b>Professional dashboard</b> under your bio, it's already Creator or Business: <a href="/connect?pre=pro">connect now</a>. If not, switch:</p>{% endif %}
+        <ol>
+          <li>Open Instagram → your profile → <b>☰ menu</b> (top right)</li>
+          <li><b>Settings and privacy</b> → <b>Account type and tools</b></li>
+          <li>Tap <b>Switch to professional account</b> → <b>Creator</b> → any category → Done</li>
+        </ol>
+        <p class="muted small" style="margin:0 0 12px">Instagram only lets apps reply to DMs on Creator or Business accounts. Your followers, posts and DMs stay exactly the same, and you can switch back anytime.</p>
+        <a class="btn wide" href="/connect?pre=switched">Done, I've switched →</a>
+        <p class="fine muted" style="margin-top:10px"><a href="/connect">← Back</a></p>
+      </div>
+      {% else %}
+      {% if not accounts %}
+      <div class="tips">
+        <p><b>🔑 Instagram may ask you to log in.</b> Keep your Instagram password handy (<a href="https://www.instagram.com/accounts/password/reset/" target="_blank" rel="noopener">forgot it?</a>) and the phone that gets your login code.</p>
+        {% if inapp %}<p class="inapp"><b>📱 You're inside {{ inapp }}'s browser.</b> If it asks for a password you don't remember, tap <b>⋯</b> (top right) → <b>Open in {{ "Safari" if ios else "Chrome" }}</b>, then connect there: your phone's browser is usually already logged in.</p>{% endif %}
+        <p>Then tap <b>Allow</b> on Instagram's screen and you'll come straight back here.</p>
+      </div>
       {% endif %}
       <a class="btn wide" href="/login">{{ "Try again: Connect Instagram" if tried else "Connect Instagram" }}</a>
+      {% if not accounts %}<p class="fine muted" style="margin-top:10px"><a href="/connect?pre=unsure">Not sure it's a Creator or Business account?</a></p>{% endif %}
+      {% endif %}
     {% endif %}
     {% if show_invite %}
     <div class="invite" id="invite">
@@ -100,6 +140,7 @@
       </form>
     </div>
     {% endif %}
+    {% if accounts or pre in ("pro", "switched") or why == "personal" %}
     <details class="switch"{% if why == "personal" %} open{% endif %}>
       <summary>Personal account? Switch to Creator in 30 seconds</summary>
       <ol>
@@ -110,6 +151,7 @@
       </ol>
       <p class="muted small">Free, and your followers, posts and DMs stay the same. You can switch back anytime.</p>
     </details>
+    {% endif %}
     {% if accounts %}
     <div class="accs">
       <div class="small muted">Your accounts</div>

@@ -8,7 +8,9 @@ import store
 
 KEY = "s:funnel"
 FAILS = "s:funnel:fails"
-STEPS = [("clicked", "Clicked Connect"), ("cancelled", "Cancelled on Instagram"), ("expired", "Login expired"),
+STEPS = [("said_pro", "Before Instagram: said Creator / Business"), ("said_personal", "Before Instagram: said Personal / not sure (shown how to switch)"),
+         ("switched", "Before Instagram: tapped \"I've switched\""), ("clicked", "Clicked Connect"),
+         ("inapp", "Clicked inside Instagram / Facebook's built-in browser"), ("cancelled", "Cancelled on Instagram"), ("expired", "Login expired"),
          ("signed_out", "Came back signed out (finished after signing in again)"), ("failed", "Instagram login failed"), ("refused", "Refused (plan limit / account owned by another login)"),
          ("connected", "Connected a new account"), ("reconnected", "Reconnected an account")]
 
