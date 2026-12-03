@@ -373,6 +373,22 @@ def save_account(acc):
         redis("SET", f"s:user:{acc['username'].lower()}", acc["id"])
 
 
+def owner_settings(acc, name):
+    """Settings the owner changes on a page (AI replies, agents), kept under their own key as well, so an older copy of the
+    account saved by a webhook running at the same moment can't switch them back. Falls back to the account's own copy."""
+    if acc and acc.get("id"):
+        v = get_json(account_key(acc["id"], f"cfg:{name}"))
+        if v is not None:
+            return v
+    return (acc or {}).get(name) or {}
+
+
+def save_owner_settings(acc, name, value):
+    acc[name] = value
+    set_json(account_key(acc["id"], f"cfg:{name}"), value)
+    save_account(acc)
+
+
 def account_by_username(username):
     return load_account(redis("GET", f"s:user:{username.lower()}"))
 
@@ -384,7 +400,7 @@ def account_ids():
 def delete_account(ig_id):
     """Removes an account and everything stored for it (used by Disconnect and Meta's deletion callback)."""
     parts = ["", "rules", "activity", "counts", "rate_limited", "token_dead", "stats", "report", "autos", "medias",
-             "page", "contacts", "clicks", "retry", "giveaways", "recent", "broadcasts", "push", "notes", "drafts", "youtube", "ytvideos", "pic_ok", "files"]
+             "page", "contacts", "clicks", "retry", "giveaways", "recent", "broadcasts", "push", "notes", "drafts", "youtube", "ytvideos", "pic_ok", "files", "cfg:ai", "cfg:agents"]
     medias = redis("SMEMBERS", account_key(ig_id, "medias")) or []
     acc = load_account(ig_id) or {}
     if acc.get("mcp_key_hash"):

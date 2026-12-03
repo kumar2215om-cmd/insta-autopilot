@@ -255,6 +255,44 @@ $("savedSave").onclick = async () => {
   catch (err) { $("savedMsg").className = "small err"; $("savedMsg").textContent = err.message; }
 };
 
-(async () => { loadBanners(); saved = (await api("/api/saved-replies")).replies; drawSaved(); await load(); })();
+(async () => { loadBanners(); saved = (await api("/api/saved-replies")).replies; drawSaved(); await load(); poll(); })();
+
+// New messages appear by themselves: the list (and the open chat) refresh every 10 s while this tab is visible.
+// The reply you're typing and the Teach your AI form are left as they are.
+let polling = false;
+async function refresh() {
+  if (polling || document.hidden) return;
+  polling = true;
+  try {
+    const data = await api("/api/inbox"), before = new Map(threads.map(t => [t.igsid, t.last_at]));
+    const fresh = data.threads.filter(t => t.last_role === "fan" && (before.get(t.igsid) || 0) < t.last_at && before.size);
+    threads = data.threads; state = {...state, ...data, settings: state.settings};
+    if (openId) { const t = threads.find(x => x.igsid === openId); if (t) t.unread = false; }
+    drawList(); drawState();
+    if (openId && current && (threads.find(x => x.igsid === openId) || {}).last_at !== current.thread.last_at) {
+      const typed = $("reply") ? $("reply").value : "", focused = document.activeElement && document.activeElement.id === "reply";
+      current = await api(`/api/inbox/${encodeURIComponent(openId)}`);
+      drawChat();
+      if ($("reply")) { $("reply").value = typed; if (focused) $("reply").focus(); }
+    }
+    if (fresh.length) toast(fresh.length === 1 ? `New message from @${fresh[0].username || "someone"}` : `${fresh.length} new messages`);
+  } catch (err) { /* try again next time */ }
+  polling = false;
+}
+function poll() { setInterval(refresh, 10000); document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); }); }
+
+// The AI on/off switch saves straight away (the rest of the form still uses Save)
+$("aiForm").enabled.addEventListener("change", async (e) => {
+  const on = e.target.checked, msg = $("aiMsg");
+  try {
+    state = {...state, ...await api("/api/ai", {method: "PUT", body: JSON.stringify({enabled: on})})};
+    drawState(); e.target.checked = state.settings.enabled; msg.className = "small ok"; msg.textContent = "";
+    toast(on ? "AI replies on ✓" : "AI replies off");
+  } catch (err) { e.target.checked = !on; msg.className = "small err"; msg.textContent = err.message; }
+});
+$("aiForm").addEventListener("input", (e) => {
+  if (e.target.name === "enabled") return;
+  const msg = $("aiMsg"); msg.className = "small"; msg.textContent = "Unsaved changes: tap Save";
+});
 </script>
 {% endblock %}

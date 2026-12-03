@@ -33,7 +33,7 @@ def client():
 
 
 def settings(acc):
-    s = acc.get("ai") or {}
+    s = store.owner_settings(acc, "ai")
     return {"enabled": bool(s.get("enabled")), "language": s.get("language", "match"), "about": s.get("about", ""),
             "faq": s.get("faq", ""), "handoff": s.get("handoff") or DEFAULT_HANDOFF,
             "hold_message": s.get("hold_message", DEFAULT_HOLD), "send_hold": s.get("send_hold", True) is not False}

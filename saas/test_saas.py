@@ -698,6 +698,39 @@ class SaasTest(unittest.TestCase):
         acc["plan"] = "pro"
         self.assertEqual(salescap.state(acc)["status"], "ok")
 
+    def test_ai_switch_survives_stale_account_save(self):
+        """Turning AI replies on sticks even if a webhook saves an older copy of the account at the same moment."""
+        self.login()
+        stale = store.load_account("1789")
+        self.enterContext(mock.patch.object(saas.ai_agent, "ready", lambda acc: True))
+        self.assertTrue(self.c.put("/api/ai", json={"enabled": True}).get_json()["settings"]["enabled"])
+        store.save_account(stale)  # e.g. a DM webhook that loaded the account before the switch
+        self.assertTrue(self.c.get("/api/inbox").get_json()["settings"]["enabled"])
+        self.assertFalse(self.c.put("/api/ai", json={"enabled": False}).get_json()["settings"]["enabled"])
+        self.assertFalse(saas.ai_agent.settings(store.load_account("1789"))["enabled"])
+
+    def test_brand_digest_email(self):
+        """Each morning the owner gets yesterday's brand collab requests by email, once."""
+        import agents
+        import shop
+        self.login()
+        mails = []
+        self.enterContext(mock.patch.object(shop, "_mail", lambda to, subject, html, reply_to=None: mails.append((to, subject, html))))
+        acc = store.load_account("1789")
+        store.save_owner_settings(acc, "agents", agents.clean({"brand": {"enabled": True}}))
+        now = time.time()
+        for cid, user, created in (("c1", "lean.with.dev", now - 3600), ("c2", "old.brand", now - 3 * 86400)):
+            store.redis("HSET", agents._brands_key("1789"), cid, json.dumps({
+                "chat_id": cid, "username": user, "status": "new", "created": int(created), "updated": int(created), "brand": "LeanDev",
+                "offer": "Promote our SaaS", "budget": "", "deliverables": "", "fit": "good", "missing": ["budget"]}))
+        self.assertEqual(agents.send_brand_digests(now), 1)
+        to, subject, html = mails[0]
+        self.assertEqual((to, subject), ("om@example.com", "1 new brand collab request for @creator"))
+        for t in ("@lean.with.dev", "Promote our SaaS", "Budget not stated yet", "Good fit", "Still unknown: budget", "See all requests"):
+            self.assertIn(t, html)
+        self.assertNotIn("old.brand", html)
+        self.assertEqual(agents.send_brand_digests(now), 0)  # once a day
+
     def test_logged_out_account_stops(self):
         self.login()
         self.put_rule("555")

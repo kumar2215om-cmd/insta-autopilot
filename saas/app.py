@@ -3489,15 +3489,14 @@ def update_ai(acc, data):
     old = ai_agent.settings(acc)
     handoff = [h.strip()[:120] for h in str(data.get("handoff", "")).splitlines() if h.strip()][:10] \
         if "handoff" in data else old["handoff"]
-    acc["ai"] = {"enabled": bool(data.get("enabled", old["enabled"])),
+    new = {"enabled": bool(data.get("enabled", old["enabled"])),
                  "language": data.get("language") if data.get("language") in LANGUAGES else old["language"],
                  "about": str(data.get("about", old["about"]))[:1500], "faq": str(data.get("faq", old["faq"]))[:6000],
                  "handoff": handoff, "hold_message": str(data.get("hold_message", old["hold_message"]))[:500],
                  "send_hold": bool(data.get("send_hold", old["send_hold"]))}
-    if acc["ai"]["enabled"] and not ai_agent.ready(acc):
-        acc["ai"] = old
+    if new["enabled"] and not ai_agent.ready(acc):
         raise ValueError("The AI isn't set up on the server yet (ANTHROPIC_API_KEY).")
-    store.save_account(acc)
+    store.save_owner_settings(acc, "ai", new)
     return ai_state(acc)
 
 
@@ -3859,8 +3858,7 @@ def api_agents_save():
             return locked(acc, feature)
     if (data["lead"]["enabled"] or data["brand"]["enabled"]) and ai_agent.client() is None:
         return jsonify(error="The AI isn't set up on the server yet (ANTHROPIC_API_KEY)."), 400
-    acc["agents"] = data
-    store.save_account(acc)
+    store.save_owner_settings(acc, "agents", data)
     return api_agents()
 
 
@@ -4282,6 +4280,10 @@ def cron_refresh_tokens():
         shop.reconcile_own(200)
     except Exception as e:
         print(f"shop reminders failed: {e}")
+    try:
+        agents.send_brand_digests()  # yesterday's brand collab requests, by email
+    except Exception as e:
+        print(f"brand digests failed: {e}")
     try:
         monitor.daily_report()  # the owner's morning health email
     except Exception as e:

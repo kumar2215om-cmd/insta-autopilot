@@ -40,7 +40,7 @@ BRAND_SCHEMA = {"type": "object", "additionalProperties": False,
 
 
 def settings(acc):
-    a = acc.get("agents") or {}
+    a = store.owner_settings(acc, "agents")
     lead, brand = a.get("lead") or {}, a.get("brand") or {}
     return {"lead": {"enabled": bool(lead.get("enabled")), "hot": lead.get("hot", "")},
             "brand": {"enabled": bool(brand.get("enabled")), "min_budget": int(brand.get("min_budget") or 0),
@@ -224,3 +224,59 @@ def on_fan_message(acc, igsid, username, text, send=None):
             fn()
         except Exception as e:
             print(f"agent failed for {acc.get('id')}: {e}")
+
+
+# ---------- daily email: brand requests from the last day ----------
+
+FIT_LABEL = {"good": "Good fit", "maybe": "Maybe", "poor": "Poor fit"}
+
+
+def brand_digest_html(acc, rows):
+    import shop
+    e = shop._esc
+    def item(r):
+        brand = " · " + e(r["brand"]) if r.get("brand") else ""
+        miss = ('<br><span style="color:#E5484D;font-size:13px">Still unknown: ' + e(", ".join(r["missing"])) + "</span>"
+                if r.get("missing") else "")
+        return (f'<tr><td style="padding:12px 0;border-top:1px solid #E6E5DE"><b>@{e(r.get("username") or "someone")}</b>{brand}'
+                f'<br><span style="color:#5E6068">{e(r.get("offer") or "Offer not stated yet")}</span><br>'
+                f'<span style="font-size:13px">💰 {e(r.get("budget") or "Budget not stated yet")} · '
+                f'🎬 {e(r.get("deliverables") or "Deliverables not stated yet")} · <b>{FIT_LABEL.get(r.get("fit"), "Maybe")}</b></span>'
+                f'{miss}</td></tr>')
+    items = "".join(item(r) for r in rows)
+    n = len(rows)
+    plural = "s" if n != 1 else ""
+    return (f'<h2 style="margin:0 0 6px">{n} new brand collab request{plural} 🤝</h2>'
+            f'<p style="margin:0 0 8px;color:#5E6068">For @{e(acc.get("username", ""))}, from your Instagram DMs in the last day.</p>'
+            f'<table style="width:100%;border-collapse:collapse">{items}</table>'
+            + shop._button(f"{shop._site()}/app/agents#brands", "See all requests")
+            + "<p style=\"color:#5E6068;font-size:13px\">Reply, negotiate or decline in Instagram or the ReplyInbox AI Inbox.</p>")
+
+
+def send_brand_digests(now=None):
+    """Once a day: emails each owner the brand requests that came in over the last day. Returns how many emails went out."""
+    import shop
+    import users
+    now = now or time.time()
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    sent = 0
+    for acc_id in store.account_ids():
+        if not int(store.redis("HLEN", _brands_key(acc_id)) or 0):
+            continue
+        acc = store.load_account(acc_id)
+        if not acc or not settings(acc)["brand"]["enabled"]:
+            continue
+        rows = [r for r in requests(acc) if r.get("created", 0) > now - 86400]
+        owner = users.owner_of(acc)
+        if not rows or not (owner or {}).get("email"):
+            continue
+        if not store.redis("SET", store.account_key(acc_id, f"branddigest:{day}"), 1, "NX", "EX", 3 * 86400):
+            continue
+        try:
+            n = len(rows)
+            shop._mail(owner["email"], f"{n} new brand collab request{'s' if n != 1 else ''} for @{acc.get('username', '')}",
+                       brand_digest_html(acc, rows))
+            sent += 1
+        except Exception as e:
+            print(f"brand digest failed for {acc_id}: {e}")
+    return sent
