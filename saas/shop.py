@@ -296,8 +296,42 @@ def products(acc_id):
     return store.get_json(_key(acc_id), [])
 
 
+def add_missing_slugs(acc_id):
+    """Gives older products (made before link names) a readable link once; their old id link keeps working."""
+    items = products(acc_id)
+    if all(p.get("slug") for p in items):
+        return items
+    for p in items:
+        if not p.get("slug"):
+            p["slug"] = _free_slug(items, slugify(p["title"]), p["id"])
+    store.set_json(_key(acc_id), items)
+    return items
+
+
 def get(acc_id, pid):
-    return next((p for p in products(acc_id) if p["id"] == pid), None)
+    """A product by its id or its link name (slug). Old id links keep working after a slug is set."""
+    items = products(acc_id)
+    return next((p for p in items if p["id"] == pid), None) or next((p for p in items if pid and p.get("slug") == pid), None)
+
+
+SLUG_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?")
+
+
+def slugify(v):
+    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", str(v or "").lower())).strip("-")[:60].strip("-")
+
+
+def _free_slug(items, want, pid):
+    """A link name no other product of this account uses (as slug or id); adds -2, -3… when taken."""
+    taken = {x.get("slug") for x in items if x["id"] != pid} | {x["id"] for x in items if x["id"] != pid}
+    base = want if SLUG_RE.fullmatch(want or "") and not re.fullmatch(r"[0-9a-f]{10}", want) else ""
+    if not base:
+        return ""
+    slug, n = base, 1
+    while slug in taken:
+        n += 1
+        slug = f"{base[:55]}-{n}"
+    return slug
 
 
 TYPES = ("file", "locked", "event", "booking")
@@ -313,6 +347,7 @@ def duplicate(acc, pid):
         raise ShopError(f"You can have up to {MAX_PRODUCTS} products.")
     copy = {**p, "id": secrets.token_hex(5), "title": (p["title"] + " (copy)")[:100], "created": int(time.time()),
             "sales": 0, "revenue": 0, "enabled": False}
+    copy["slug"] = _free_slug(items, slugify(copy["title"]), copy["id"])
     items.insert(items.index(p) + 1, copy)
     store.set_json(_key(acc["id"]), items)
     return copy
@@ -494,6 +529,15 @@ def save_product(acc, data):
          "file_name": str(data.get("file_name") or (cur or {}).get("file_name") or "")[:100]}
     if data.get("remove_file"):
         p["file_id"] = p["file_name"] = ""
+    if "slug" in data and str(data.get("slug") or "").strip():
+        want = slugify(data["slug"])
+        if not SLUG_RE.fullmatch(want) or re.fullmatch(r"[0-9a-f]{10}", want):
+            raise ShopError("Link name: use letters, numbers and dashes, like ai-viral-prompts.")
+        p["slug"] = _free_slug(items, want, p["id"])
+        if p["slug"] != want:
+            raise ShopError(f"Another product already uses the link name \"{want}\". Try {p['slug']}.")
+    elif not p.get("slug"):
+        p["slug"] = _free_slug(items, slugify(title), p["id"])
     p.update(_page_extras(data, cur, price))
     p.update(_sell_extras(acc, data, p))
     if kind == "file" and not p["file_id"] and not p["link"]:

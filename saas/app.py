@@ -2462,10 +2462,10 @@ def api_shop():
         return jsonify(demo=True, ready=False, payout={}, products=[], sales=[], plan_fee=plans.platform_fee(acc, 499))
     user = shop_owner()
     base = f"{site_url()}/{acc.get('username', '')}/p/"
-    return jsonify(ready=shop.ready(), payout=shop.refresh(user), can_sell=shop.can_sell(user), keys=shop.keys_view(user),
-                   products=[{**p, "url": base + p["id"], "seats_left": shop.seats_left(p), "stock_left": shop.stock_left(p),
+    return jsonify(ready=shop.ready(), username=acc.get("username", ""), payout=shop.refresh(user), can_sell=shop.can_sell(user), keys=shop.keys_view(user),
+                   products=[{**p, "url": base + (p.get("slug") or p["id"]), "seats_left": shop.seats_left(p), "stock_left": shop.stock_left(p),
                               "when": shop.when_text(p["start"], p.get("minutes", 0)) if p.get("type") == "event" else ""}
-                             for p in shop.products(acc["id"])],
+                             for p in shop.add_missing_slugs(acc["id"])],
                    sales=shop.sales(acc["id"], 50), plan_fee=plans.platform_fee(acc, 499), sell_extras=plans.has(acc, "sell_extras"),
                    sell_extras_msg=plans.upgrade_msg("sell_extras"))
 
@@ -2536,7 +2536,7 @@ def api_shop_upload():
 
 def shop_product(username, pid):
     acc = store.account_by_username(username) if USERNAME_RE.fullmatch(username or "") else None
-    prod = shop.get(acc["id"], pid) if acc and re.fullmatch(r"[0-9a-f]{10}", pid or "") else None
+    prod = shop.get(acc["id"], pid) if acc and shop.SLUG_RE.fullmatch(pid or "") else None
     if not prod or not prod.get("enabled", True):
         abort(404)
     return acc, prod

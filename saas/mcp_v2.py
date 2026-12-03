@@ -109,7 +109,7 @@ def _modules(raw):
 
 def _product_view(svc, acc, p):
     return {"product_id": p["id"], "type": p.get("type", "file"), "title": p["title"], "price_inr": p["price"], "on_sale": p.get("enabled", True),
-            "sales": p.get("sales", 0), "revenue_inr": p.get("revenue", 0), "url": f"{svc.site_url()}/{acc.get('username', '')}/p/{p['id']}",
+            "sales": p.get("sales", 0), "revenue_inr": p.get("revenue", 0), "url": f"{svc.site_url()}/{acc.get('username', '')}/p/{p.get('slug') or p['id']}",
             "when": shop.when_text(p["start"], p.get("minutes", 0)) if p.get("type") == "event" else None}
 
 
