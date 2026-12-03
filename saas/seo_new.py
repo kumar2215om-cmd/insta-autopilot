@@ -111,7 +111,7 @@ FREE = {
          "<li>Up to 3 link buttons or a choice menu, a follow-up offer, delays, once per person and message variations.</li>"
          "<li>Link in bio page, Leads, the reel report and a giveaway picker.</li>"
          "<li>25 AI replies to try the AI DM agent.</li>"
-         "<li>Selling products and courses (5% + GST per sale, no monthly fee).</li></ul>"
+         "<li>Selling products and courses: 10 sales a month, no fee on your sales.</li></ul>"
          + fig("wizard-trigger", "Create automation screen with five triggers: comments, DMs, story replies, story mentions and Live comments",
                "Comment, DM and Live comment automations are on the free plan.", (560, 548))),
         ("Set it up for free in 5 minutes",

@@ -910,16 +910,10 @@ class SaasTest(unittest.TestCase):
         import plans
         import time as _t
         free, creator, pro = {"plan": "free"}, {"plan": "creator"}, {"plan": "pro"}
-        # SuperProfile-style fee: ₹499 on Free = 5% + 18% GST on the fee
-        f = plans.platform_fee(free, 499)
-        self.assertEqual((f["fee"], f["gst"], f["total_fee"], f["creator_gets"]), (24.95, 4.49, 29.44, 469.56))
-        self.assertEqual(f["gateway"], 0)  # Free's 5% is all-in
-        c = plans.platform_fee(creator, 499)  # Creator (like Starter) pays Free's 5% all-in
-        self.assertEqual((c["fee"], c["gst"], c["gateway"], c["total_fee"], c["creator_gets"]), (24.95, 4.49, 0.0, 29.44, 469.56))
-        c = plans.platform_fee(pro, 499)  # Pro: 2% + GST, plus the gateway's charge passed through
-        self.assertEqual((c["fee"], c["gst"], c["gateway"], c["total_fee"], c["creator_gets"]), (9.98, 1.8, 11.78, 23.56, 475.44))
-        self.assertEqual(plans.platform_fee(pro, 499, gateway_fee=5.0)["total_fee"], 16.78)  # real gateway charge when known
-        self.assertEqual(plans.platform_fee({"plan": "agency"}, 499)["total_fee"], 23.56)
+        # no fee on sales on any plan (Dec 2026): the creator gets the whole price
+        for p in (free, creator, pro, {"plan": "agency"}):
+            f = plans.platform_fee(p, 499)
+            self.assertEqual((f["fee"], f["gst"], f["gateway"], f["total_fee"], f["creator_gets"]), (0.0, 0.0, 0.0, 0.0, 499.0))
         # referral months count as Pro; unknown plans as Free
         self.assertEqual(plans.plan_of({"plan": "free", "pro_until": _t.time() + 99}), "pro")
         self.assertEqual(plans.plan_of({"plan": "gold"}), "free")
@@ -927,7 +921,7 @@ class SaasTest(unittest.TestCase):
         # Starter (the decoy): paid, 3,000 DMs, no monthly AI, 5% fee
         self.assertEqual(engine.monthly_limit({"plan": "starter"}), 3000)
         self.assertEqual(ai_agent.allowance({"plan": "starter"}), ("trial", 25))
-        self.assertEqual(plans.platform_fee({"plan": "starter"}, 499)["total_fee"], 29.44)
+        self.assertEqual(plans.platform_fee({"plan": "starter"}, 499)["total_fee"], 0.0)
         self.assertFalse(store.is_pro(free))
         # limits follow the plan
         self.assertEqual(ai_agent.allowance({"plan": "creator"}), ("month", 300))
@@ -1507,7 +1501,7 @@ class SaasTest(unittest.TestCase):
         self.assertIn('property="og:image" content="http://localhost/static/og.png"', html)
         self.assertEqual(self.c.get("/static/og.png").status_code, 200)
         for text in ("₹149", "₹199", "₹599", "₹2,000", "₹5,999", 'data-usd="$9"', 'data-usd-m="$19"', "MOST POPULAR", "300 DMs every month", "25 AI replies", "AI DM agent",
-                     "Giveaway picker", "Connect ChatGPT &amp; Claude (MCP)", "5% + GST"):
+                     "Giveaway picker", "Connect ChatGPT &amp; Claude (MCP)", "No fee"):
             self.assertIn(text, html)
 
     def test_connect_ai_tab(self):
@@ -1859,7 +1853,7 @@ class SaasTest(unittest.TestCase):
         c = saas.app.test_client()
         # /pricing: live prices from plans.py, Offer schema, in the sitemap with its own date
         page = c.get("/pricing").get_data(as_text=True)
-        for x in ("₹149", "₹199", "₹599", "₹2,000", "5% + GST", "2% + GST", '"@type": "Product"', "1,000"):
+        for x in ("₹149", "₹199", "₹599", "₹2,000", "no fee on your sales", '"@type": "Product"', "1,000"):
             self.assertIn(x, page)
         sitemap = c.get("/sitemap.xml").get_data(as_text=True)
         self.assertIn("/pricing</loc>", sitemap)
@@ -2682,7 +2676,7 @@ class SaasTest(unittest.TestCase):
         share = saas.plans.platform_fee(store.load_account("1789"), 499)["creator_gets"]
         self.assertEqual(order_body["transfers"][0]["account"], "acc_L1")
         self.assertEqual(order_body["transfers"][0]["amount"], int(round(share * 100)))
-        self.assertLess(order_body["transfers"][0]["amount"], 49900)
+        self.assertEqual(order_body["transfers"][0]["amount"], 49900)  # no fee on sales
         # wrong signature refused; right one delivers once
         self.assertEqual(anon.post(f"/creator/p/{prod['id']}/paid", json={"order_id": "order_S1", "payment_id": "pay_1", "signature": "x"}).status_code, 400)
         sig = hmac.new(b"sek", b"order_S1|pay_1", hashlib.sha256).hexdigest()
@@ -3128,7 +3122,7 @@ class SaasTest(unittest.TestCase):
         self.assertEqual(o["amount"], 89900)  # 10% off ₹999
         body = [x for x in self.rzp_calls if x[1] == "/v1/orders"][-1][2]
         self.assertEqual(body["transfers"][0]["account"], "acc_L1")
-        self.assertLess(body["transfers"][0]["amount"], 89900)
+        self.assertEqual(body["transfers"][0]["amount"], 89900)  # no fee on sales
         sig = hmac.new(b"sek", f"{o['order_id']}|pay_c1".encode(), hashlib.sha256).hexdigest()
         self.assertEqual(anon.post("/creator/c/reels/paid", json={"order_id": o["order_id"], "payment_id": "pay_c1", "signature": "x"}).status_code, 400)
         nxt = anon.post("/creator/c/reels/paid", json={"order_id": o["order_id"], "payment_id": "pay_c1", "signature": sig}).get_json()["next"]
@@ -3614,7 +3608,7 @@ class SaasTest(unittest.TestCase):
         self.assertEqual((page["accent"], page["hide_brand"]), ("#ff0000", True))
         self.assertNotIn("Made with", saas.app.test_client().get("/creator").get_data(as_text=True))
         self.assertEqual(assistant.left(store.load_account("1789")), 25)
-        self.assertEqual(plans.platform_fee({"plan": "pro"}, 100)["fee_pct"], 2.0)
+        self.assertEqual(plans.platform_fee({"plan": "pro"}, 100)["fee_pct"], 0.0)
 
     def test_security_hardening(self):
         import courses

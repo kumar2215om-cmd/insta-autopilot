@@ -236,8 +236,10 @@ function draw() {
 }
 function feeNote() {
   const p = (C.price_mode || "fixed") === "fixed" ? (C.discount_on && C.sale_price ? +C.sale_price : +C.price) : +C.min_price;
+  const f = window.FEE || {fee_pct: 0, gateway: 0};
   if (!p) { $("feeNote").textContent = ""; return; }
-  const f = window.FEE || {fee_pct: 5, gateway: 0}, fee = Math.round(p * f.fee_pct) / 100, gst = Math.round(fee * 18) / 100, gw = f.gateway ? Math.round(p * 2.36) / 100 : 0;
+  if (!f.fee_pct) { $("feeNote").textContent = "No ReplyInbox fee: buyers pay straight into your Razorpay (only Razorpay's own charge applies)."; return; }
+  const fee = Math.round(p * f.fee_pct) / 100, gst = Math.round(fee * 18) / 100, gw = f.gateway ? Math.round(p * 2.36) / 100 : 0;
   $("feeNote").innerHTML = `On ₹${fmt(p)} you get about <b>₹${fmt(Math.round((p - fee - gst - gw) * 100) / 100)}</b> per sale (${f.fee_pct}% fee + GST${gw ? " + gateway" : ""}).`;
 }
 function previewSrc() {

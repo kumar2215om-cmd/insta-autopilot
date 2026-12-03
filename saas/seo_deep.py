@@ -309,7 +309,7 @@ DEEP[("compare", "manychat")] = {
 DEEP[("compare", "superprofile")] = {
     "answer": "SuperProfile is an Indian creator store with AutoDM included; its Creator plan is about ₹499 a month and it takes a platform "
               "fee on sales (around 5% + GST, checked November 2026). {brand} is DM automation first, from ₹199 a month, with an AI DM "
-              "agent, follow to unlock and reel-level sales tracking, plus a store and courses of its own (5% + GST per sale, 2% on Pro).",
+              "agent, follow to unlock and reel-level sales tracking, plus a store and courses of its own with no fee on your sales.",
     "them": ["Store, courses, payment pages and link in bio in one place", "AutoDM on the paid plan", "Platform fee on each sale",
              "Large creator community in India"],
     "us": ["Deeper DM automation: follow gate, choice menus, follow-ups, broadcast, AI agent", "Store, courses and payments too, or keep your own payment page",
@@ -320,7 +320,7 @@ DEEP[("compare", "superprofile")] = {
         ("Pricing compared",
          "<div class=\"scroll\"><table><thead><tr><th></th><th>SuperProfile</th><th>{brand}</th></tr></thead><tbody>"
          "<tr><td>Plan with auto DM</td><td>About ₹499 a month (Creator)</td><td>Free (300 DMs), Creator ₹199</td></tr>"
-         "<tr><td>Fee when you sell through it</td><td>Around 5% + GST</td><td>5% + GST; 2% + GST on Pro (₹599)</td></tr>"
+         "<tr><td>Fee when you sell through it</td><td>Around 5% + GST</td><td>No fee (buyers pay into your own Razorpay)</td></tr>"
          "<tr><td>Fee when you sell on your own page</td><td>Not applicable</td><td>None; sales tracking still works</td></tr>"
          "<tr><td>AI answers to DMs</td><td>AI features vary by plan</td><td>300 replies on Creator, 2,000 on Pro</td></tr>"
          "</tbody></table></div><p class=\"note\">SuperProfile figures from its public pages and payment dashboard, checked November 2026.</p>"),

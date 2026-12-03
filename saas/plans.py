@@ -4,9 +4,8 @@ Two revenue streams:
 1. Subscriptions: Free / Creator / Pro / Agency (prices below, in ₹ per month). Starter was retired in Dec 2026:
    nobody can buy it any more, a login that already has it keeps it until its paid period ends, and its features
    moved to Creator.
-2. A platform fee on sales collected through ReplyInbox (UPI / card payments in DM, once Razorpay is connected),
-   like SuperProfile's ~5% + GST. Free and Creator: 5% + GST, all-in (we pay the gateway out of it).
-   Pro and Agency: 2% + GST plus the payment gateway's own charges (Razorpay's fee + its GST), passed through at cost.
+2. No fee on sales (Dec 2026): creators sell into their own Razorpay account (shop.py), so sale_fee_pct is 0 on every plan;
+   monthly sales limits (sales_month) push sellers to paid plans instead. platform_fee() stays for the old Route setups.
    Sales on the creator's own payment pages (the Sales page's tracking links) carry no fee: that money never
    passes through us.
 
@@ -51,20 +50,20 @@ GATEWAY_PCT = float(os.environ.get("GATEWAY_FEE_PCT", "2.0"))
 # sales_month: Store + course sales a month (see salescap.py).
 PLANS = {
     "free": {"name": "Free", "price": 0, "yearly": 0, "monthly_dms": 300, "ai_replies": 25, "ai_kind": "trial",
-             "accounts": 1, "sales_month": 10, "sale_fee_pct": 5.0, "pass_gateway": False,
+             "accounts": 1, "sales_month": 10, "sale_fee_pct": 0.0, "pass_gateway": False,
              "assistant_day": 2, "lead_agent": 0, "brand_agent": 0, "course_emails": 0, "video_gb": 0, "team": 0},
     # Retired: kept only so the logins that already have it keep it until their paid period ends (see BUYABLE)
     "starter": {"name": "Starter", "price": 149, "yearly": 1499, "monthly_dms": 3000, "ai_replies": 25, "ai_kind": "trial",
-                "accounts": 1, "sales_month": 50, "sale_fee_pct": 5.0, "pass_gateway": False,
+                "accounts": 1, "sales_month": 50, "sale_fee_pct": 0.0, "pass_gateway": False,
                 "assistant_day": 3, "lead_agent": 0, "brand_agent": 0, "course_emails": 0, "video_gb": 0, "team": 0},
     "creator": {"name": "Creator", "price": 199, "yearly": 1999, "monthly_dms": 0, "ai_replies": 300, "ai_kind": "month",
-                "accounts": 1, "sales_month": 50, "sale_fee_pct": 5.0, "pass_gateway": False,
+                "accounts": 1, "sales_month": 50, "sale_fee_pct": 0.0, "pass_gateway": False,
                 "assistant_day": 10, "lead_agent": 50, "brand_agent": 0, "course_emails": 1000, "video_gb": 0, "team": 1},
     "pro": {"name": "Pro", "price": 599, "yearly": 5999, "monthly_dms": 0, "ai_replies": 2000, "ai_kind": "month",
-            "accounts": 3, "sales_month": 0, "sale_fee_pct": 2.0, "pass_gateway": True,
+            "accounts": 3, "sales_month": 0, "sale_fee_pct": 0.0, "pass_gateway": False,
             "assistant_day": 25, "lead_agent": 300, "brand_agent": 100, "course_emails": 5000, "video_gb": 10, "team": 2},
     "agency": {"name": "Agency", "price": 2000, "yearly": 19999, "monthly_dms": 0, "ai_replies": 10000, "ai_kind": "month",
-               "accounts": 10, "sales_month": 0, "sale_fee_pct": 2.0, "pass_gateway": True,
+               "accounts": 10, "sales_month": 0, "sale_fee_pct": 0.0, "pass_gateway": False,
                "assistant_day": 60, "lead_agent": 1500, "brand_agent": 500, "course_emails": 20000, "video_gb": 50, "team": 5},
 }
 PAID = ("starter", "creator", "pro", "agency")

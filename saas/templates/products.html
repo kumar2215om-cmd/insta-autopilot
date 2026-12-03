@@ -236,7 +236,7 @@ function splitText() {
   const own = (S.keys || {}).connected;
   $("eOff").innerHTML = $("eDisc").checked && mrp > price && price ? `Page shows <b>₹${fmt(price)}</b> <s>₹${fmt(mrp)}</s> <b style="color:#16A34A">${Math.round((1 - price / mrp) * 100)}% off</b>`
     : $("eDisc").checked && price ? `<span style="color:var(--bad)">The original price must be more than ₹${fmt(price)}.</span>` : "";
-  if (own) { $("eSplit").textContent = `Paid straight into your Razorpay account. ReplyInbox takes no cut; only Razorpay's own fee applies.`; return; }
+  if (own || !pct) { $("eSplit").textContent = `Paid straight into your Razorpay account. No ReplyInbox fee; only Razorpay's own charge applies.`; return; }
   if (!price) { $("eSplit").textContent = `${pct}% platform fee + GST on your plan${f.gateway ? " + payment gateway charges" : ""}; the rest goes to your bank.`; return; }
   const fee = Math.round(price * pct) / 100, gst = Math.round(fee * 18) / 100, gw = f.gateway ? Math.round(price * 2.36) / 100 : 0;
   $("eSplit").innerHTML = `On ₹${fmt(price)} you get about <b>₹${fmt(Math.round((price - fee - gst - gw) * 100) / 100)}</b> (${pct}% fee + GST${gw ? " + gateway" : ""}).`;

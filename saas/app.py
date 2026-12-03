@@ -611,7 +611,8 @@ def pricing_sections():
             ("Course video upload", lambda k: f"{P[k]['video_gb']} GB" if P[k].get("video_gb") else "–"),
             ("Connect AI: ChatGPT, Claude (MCP)", lambda k: yes(k, "mcp")),
             ("Team members", lambda k: lim(k, "team")),
-            ("Fee per sale through " + BRAND, lambda k: "2% + GST" if k in ("pro", "agency") else "5% + GST")]
+            ("Sales a month (products + courses)", lambda k: f"{P[k]['sales_month']}" if P[k].get("sales_month") else "No limit"),
+            (BRAND + " fee on your sales", lambda k: "No fee")]
     table = ("<div class=\"scroll\"><table><thead><tr><th>Plan</th>" + "".join(f"<th>{P[k]['name']}</th>" for k in order) + "</tr></thead><tbody>"
              + "".join(f"<tr><td>{name}</td>" + "".join(f"<td>{fn(k)}</td>" for k in order) + "</tr>" for name, fn in rows)
              + "</tbody></table></div><p class=\"note\">* Fair use. Instagram's own limits still apply: one private reply per comment within "
@@ -620,10 +621,10 @@ def pricing_sections():
     save = ("<p>Yearly plans cost about 10 months' price for 12 months: " + ", ".join(f"{P[k]['name']} {yr(k)}" for k in order[1:])
             + " a year. Need one more Instagram account on Creator or Pro? It's "
             f"₹{plans.EXTRA_ACCOUNT['price']} a month. More AI replies on any paid plan: {plans.AI_TOPUP['replies']:,} for ₹{plans.AI_TOPUP['price']}.</p>")
-    sell = ("<p>Selling products, 1:1 calls, events or courses through " + BRAND + " costs <b>5% + GST per sale</b> on Free and Creator, "
-            "and <b>2% + GST</b> (plus the payment gateway's charge) on Pro and Agency. Buyers pay with UPI or card, and your share goes "
-            "to your bank account, usually the next working day. Links to your own payment page (Razorpay, Instamojo, Gumroad, "
-            "SuperProfile) have no " + BRAND + " fee, and sales tracking still shows which reel made the sale.</p>")
+    sell = ("<p>Selling products, 1:1 calls, events or courses through " + BRAND + " has <b>no fee on your sales</b>, on every plan. "
+            "Buyers pay with UPI or card straight into your own Razorpay account, and Razorpay sends it to your bank (only Razorpay's own "
+            "charge applies). Each plan includes a number of sales a month: 10 on Free, 50 on Creator, no limit on Pro and Agency. Links to "
+            "your own payment page (Instamojo, Gumroad, SuperProfile) work too, and sales tracking shows which reel made the sale.</p>")
     compare = ("<p>Most Instagram DM automation tools charge $9–$40 a month, and ManyChat's price rises with the number of contacts. "
                "Indian tools are usually ₹99–₹499 a month. See the <a href=\"/guides/instagram-dm-automation-pricing\">full price comparison</a> "
                "or the <a href=\"/vs/manychat\">ManyChat comparison</a>.</p>")
@@ -748,7 +749,7 @@ def llms_txt():
            f"- Creator: ₹{p['creator']['price']} / ${plans.USD['creator'][0]}, unlimited DMs, follow to unlock, email and WhatsApp capture, story replies, 300 AI replies, Lead Qualifier agent, course extras (US$ price, GST, bump offers), course emails",
            f"- Pro: ₹{p['pro']['price']} / ${plans.USD['pro'][0]}, 3 Instagram accounts, 2,000 AI replies, Connect AI (ChatGPT, Claude and other MCP apps), Brand Collab agent, course video upload, no ReplyInbox branding",
            f"- Agency: ₹{p['agency']['price']:,} / ${plans.USD['agency'][0]}, 10 accounts, 10,000 AI replies, one Claude link for every account",
-           "- Selling through ReplyInbox: 5% + GST per sale on Free and Creator; 2% + GST (plus the payment gateway's charge) on Pro and Agency.", "",
+           "- Selling through ReplyInbox: no fee on your sales (buyers pay into your own Razorpay); 10 sales a month on Free, 50 on Creator, no limit on Pro and Agency.", "",
            "## Topics"]
     for k, pil in seo.PILLARS.items():
         out += ["", f"### [{fill(pil['title'])}]({u}/{k})", fill(pil["answer"])]

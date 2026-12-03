@@ -305,7 +305,7 @@ HINGLISH_GUIDES.update({
              "<li>3 tak link buttons ya choice menu, follow-up offer, delay, once per person.</li>"
              "<li>Link in bio page, Leads, reel report aur giveaway picker.</li>"
              "<li>AI DM agent try karne ke liye 25 AI replies.</li>"
-             "<li>Products aur courses bechna (5% + GST har sale par, koi monthly fee nahi).</li></ul>"),
+             "<li>Products aur courses bechna: mahine mein 10 sales, {brand} ka koi fee nahi.</li></ul>"),
             ("Kya 300 DMs kaafi hain?",
              "<p>Shuru karne ke liye haan. Ek DM tab use hota hai jab koi keyword comment karta hai (public "
              "reply count nahi hota). Mahine mein 2–3 keyword reels, har ek par 100 tak keyword comments, toh 300 ke andar rahoge. "
@@ -474,8 +474,8 @@ HINGLISH_GUIDES.update({
              "</tbody></table></div>"),
             ("Payment kaise lein",
              "<p><b>Option 1: {brand} ka store aur courses.</b> Product ya course banao, buyer UPI ya card se pay karta hai, file ya access "
-             "turant milta hai, aur paisa aapke bank account mein (Payments mein ek baar bank account add karna hota hai). Fee: Free "
-             "aur Creator par 5% + GST har sale, Pro aur Agency par 2% + GST.</p>"
+             "turant milta hai, aur paisa seedha aapke apne Razorpay account mein (Payments mein ek baar Razorpay connect karna hota hai). "
+             "{brand} ka koi fee nahi, sirf Razorpay ka apna charge.</p>"
              "<p><b>Option 2: apna payment page.</b> Razorpay, Instamojo, Gumroad ya SuperProfile ka link DM button mein lagao. {brand} us "
              "sale par koi fee nahi leta, aur click tracking se pata chalta hai kaunsi reel se log aaye.</p>"),
             ("Follow-up hi asli game hai",
@@ -495,7 +495,7 @@ HINGLISH_GUIDES.update({
         ],
         "faq": [
             ("Kya bina website ke bech sakte hain?", "Haan, {brand} ka store, course page aur link in bio sab included hai, aur payment UPI se."),
-            ("Kitna fee lagta hai?", "{brand} store mein 5% + GST (Pro par 2% + GST). Apne payment page ki sale par {brand} ka koi fee nahi."),
+            ("Kitna fee lagta hai?", "{brand} ka koi fee nahi: paisa seedha aapke Razorpay account mein aata hai, sirf Razorpay ka apna charge lagta hai."),
             ("Paise kab milte hain?", "Payment ke baad aapka hissa seedha bank account mein, aam taur par agle working day."),
             ("Kya follow-up spam lagta hai?", "Ek, kaam ka follow-up nahi lagta. Wahi message dobara mat bhejo; naya offer ya agla step do."),
         ],

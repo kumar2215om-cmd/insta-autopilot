@@ -1277,7 +1277,7 @@ PRICING = {
         ("Free", "You're testing comment-to-DM on a few reels. 300 DMs a month covers a few keyword reels."),
         ("Creator", "You want followers and leads, not just link clicks: follow to unlock, email and WhatsApp capture, story reply "
          "automations, no monthly DM limit, AI replies and the Lead Qualifier agent."),
-        ("Pro", "Instagram is your full-time business: 3 accounts, 2,000 AI replies, run everything from Claude (MCP), and only 2% per sale."),
+        ("Pro", "Instagram is your full-time business: 3 accounts, 2,000 AI replies, run everything from Claude (MCP), and no limit on sales."),
         ("Agency", "You manage 10 creator or brand accounts and want one Claude link and one bill for all of them."),
     ],
     "faq": [
@@ -1285,8 +1285,8 @@ PRICING = {
          "Live comment automation, a link in bio page and 25 AI replies to try the AI agent. No card is needed."),
         ("Are taxes included in the price?", "Yes. Plan prices in ₹ include GST. Prices in $ are for buyers outside India."),
         ("Can I pay yearly?", "Yes. Yearly plans cost about 10 months' price for 12 months: Creator ₹1,999, Pro ₹5,999 and Agency ₹19,999 a year."),
-        ("What fee do you take when I sell through {brand}?", "5% + GST per sale on Free and Creator; 2% + GST (plus the payment "
-         "gateway's charge) on Pro and Agency. Sales on your own payment page (Razorpay, Instamojo, Gumroad, SuperProfile) have no {brand} fee."),
+        ("What fee do you take when I sell through {brand}?", "None. Buyers pay straight into your own Razorpay account, so only "
+         "Razorpay's own charge applies. Each plan includes sales a month: 10 on Free, 50 on Creator, no limit on Pro and Agency."),
         ("What does \"no monthly DM limit\" mean?", "Creator, Pro and Agency have no {brand} cap on DMs (fair use). Instagram's own limits still "
          "apply: one private reply per comment within 7 days, and hourly limits on very busy reels."),
         ("Can I change or cancel my plan?", "Yes, any time from Plan & billing. Everything you set up stays when you upgrade or downgrade."),
