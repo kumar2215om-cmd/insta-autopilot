@@ -2462,8 +2462,9 @@ def api_shop():
         return jsonify(demo=True, ready=False, payout={}, products=[], sales=[], plan_fee=plans.platform_fee(acc, 499))
     user = shop_owner()
     base = f"{site_url()}/{acc.get('username', '')}/p/"
+    views = shop.views(acc["id"])
     return jsonify(ready=shop.ready(), username=acc.get("username", ""), payout=shop.refresh(user), can_sell=shop.can_sell(user), keys=shop.keys_view(user),
-                   products=[{**p, "url": base + (p.get("slug") or p["id"]), "seats_left": shop.seats_left(p), "stock_left": shop.stock_left(p),
+                   products=[{**p, "url": base + (p.get("slug") or p["id"]), "views": int(views.get(p["id"]) or 0), "seats_left": shop.seats_left(p), "stock_left": shop.stock_left(p),
                               "when": shop.when_text(p["start"], p.get("minutes", 0)) if p.get("type") == "event" else ""}
                              for p in shop.add_missing_slugs(acc["id"])],
                    sales=shop.sales(acc["id"], 50), plan_fee=plans.platform_fee(acc, 499), sell_extras=plans.has(acc, "sell_extras"),
@@ -2550,6 +2551,8 @@ def product_page(username, pid):
     kind = prod.get("type", "file")
     over = kind == "event" and prod["start"] + prod.get("minutes", 60) * 60 < time.time()
     capped = not salescap.open_for_sale(acc)
+    if session.get("uid") != acc["id"] and not pagestats.is_bot(request.headers.get("User-Agent", "")):
+        shop.count_view(acc["id"], prod["id"])
     can_buy = bool(owner) and shop.can_sell(owner) and not over and not capped
     why = ""  # only the creator (signed in to this account) sees why buyers can't pay
     if not can_buy and session.get("uid") == acc["id"]:
