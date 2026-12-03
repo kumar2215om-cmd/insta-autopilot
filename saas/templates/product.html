@@ -12,7 +12,7 @@
 <meta name="description" content="{{ (prod.desc or prod.title)|replace('*', '')|striptags|truncate(150) }}">
 <meta property="og:title" content="{{ prod.title }} · ₹{{ prod.price }}">
 <meta property="og:description" content="{{ (prod.desc or '')|replace('*', '')|striptags|truncate(150) }}">
-{% if prod.cover %}<meta property="og:image" content="{{ prod.cover }}">{% endif %}
+{% if prod.cover %}<meta property="og:image" content="{{ (request.host_url.rstrip('/') ~ prod.cover) if prod.cover.startswith('/') else prod.cover }}">{% endif %}
 <link rel="icon" href="{{ acc.pic or 'data:,' }}">
 {% include "_course_style.html" %}
 <style>

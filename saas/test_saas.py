@@ -2704,10 +2704,15 @@ class SaasTest(unittest.TestCase):
         self.assertIn("Buy now · ₹499", page)
         # readable link name from the title; the old id link keeps working; names stay unique per account
         self.assertEqual(prod["slug"], "prompt-pack")
+        # an uploaded cover (/f/…) is kept, and link previews get the full address
+        cv = self.c.put("/api/shop/products", json={**prod, "cover": "/f/AbC123xyz/cover.png"}).get_json()["product"]
+        self.assertEqual(cv["cover"], "/f/AbC123xyz/cover.png")
+        self.assertIn('og:image" content="http://localhost/f/AbC123xyz/cover.png"', anon.get("/creator/p/prompt-pack").get_data(as_text=True))
+        self.assertEqual(self.c.put("/api/shop/products", json={**prod, "cover": "javascript:alert(1)"}).get_json()["product"]["cover"], "")
         anon.get("/creator/p/prompt-pack", headers={"User-Agent": "Mozilla/5.0 (iPhone)"})
         anon.get("/creator/p/prompt-pack", headers={"User-Agent": "facebookexternalhit/1.1"})  # link previews don't count
         self.c.get("/creator/p/prompt-pack", headers={"User-Agent": "Mozilla/5.0"})  # nor the creator's own visits
-        self.assertEqual(self.c.get("/api/shop").get_json()["products"][0]["views"], 2)  # the first visit above + this one
+        self.assertEqual(self.c.get("/api/shop").get_json()["products"][0]["views"], 3)  # the two visits above + this one
         self.assertIn("Buy now · ₹499", anon.get("/creator/p/prompt-pack").get_data(as_text=True))
         self.assertTrue(self.c.get("/api/shop").get_json()["products"][0]["url"].endswith("/creator/p/prompt-pack"))
         other = self.c.put("/api/shop/products", json={"title": "Prompt pack!", "price": "99", **up}).get_json()["product"]
