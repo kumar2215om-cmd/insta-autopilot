@@ -296,6 +296,15 @@ def products(acc_id):
     return store.get_json(_key(acc_id), [])
 
 
+def count_view(acc_id, pid):
+    """One visit to a product page (the creator's own visits and bots aren't counted)."""
+    store.redis("HINCRBY", store.account_key(acc_id, "prodviews"), pid, 1)
+
+
+def views(acc_id):
+    return store.hash_all(store.account_key(acc_id, "prodviews")) or {}
+
+
 def add_missing_slugs(acc_id):
     """Gives older products (made before link names) a readable link once; their old id link keeps working."""
     items = products(acc_id)

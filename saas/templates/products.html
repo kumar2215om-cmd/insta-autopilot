@@ -11,7 +11,7 @@
   .fields input[type=checkbox] { width:auto; }
   .fields input[type=time], .fields input[type=datetime-local] { border:1.5px solid var(--line); border-radius:12px; padding:11px 12px; background:var(--card); color:var(--ink); font:500 15px var(--text); }
   .status { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-  .prod { display:grid; grid-template-columns:72px minmax(0, 1fr) auto; gap:14px; align-items:center; padding:14px 0; border-top:1px solid var(--line2); }
+  .prod { display:grid; grid-template-columns:72px minmax(0, 1fr) auto; row-gap:10px; gap:14px; align-items:center; padding:14px 0; border-top:1px solid var(--line2); }
   .prod:first-child { border-top:0; }
   .prod .cv { width:72px; height:72px; border-radius:14px; background:var(--accent-soft) center/cover; display:grid; place-items:center; font-size:28px; }
   .prod .meta { font:500 12.5px var(--mono); color:var(--mute); }
@@ -79,6 +79,19 @@
   .tbl td.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
   @media (max-width:700px) { .grid2 { grid-template-columns:1fr; } .prod { grid-template-columns:56px minmax(0, 1fr); } .prod .cv { width:56px; height:56px; } .prod .acts { grid-column:1 / -1; justify-content:flex-start; } }
 .slugrow{display:flex;align-items:center;gap:2px;flex-wrap:wrap}.slugrow input{flex:1;min-width:140px}
+  .kpis { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:14px; margin-bottom:18px; }
+  .kpis .card { margin:0; padding:16px 18px; }
+  .kpis .k { font:500 11.5px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--mute); }
+  .kpis .n { font:600 30px var(--display); letter-spacing:-.04em; margin-top:8px; font-variant-numeric:tabular-nums; }
+  .kpis .s { font-size:12.5px; color:var(--mute); margin-top:2px; }
+  .prod .nums { display:flex; gap:8px; }
+  .prod .nums div { min-width:84px; padding:8px 12px; border:1px solid var(--line); border-radius:12px; background:var(--bg); }
+  .prod .nums span { display:block; font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
+  .prod .nums b { display:block; font:600 17px var(--display); letter-spacing:-.02em; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .prod .nums .rev b { color:#16A34A; }
+  .prod .acts { grid-column:2 / -1; justify-content:flex-start; }
+  @media (max-width:900px) { .kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @media (max-width:700px) { .prod .nums { grid-column:1 / -1; } .prod .nums div { flex:1; min-width:0; } .kpis .n { font-size:24px; } }
 </style>
 {% endblock %}
 {% block content %}
@@ -192,6 +205,12 @@
   </form>
 </section>
 
+<div class="kpis" id="kpis" hidden>
+  <div class="card stat"><div class="k">Total sales</div><div class="n" id="kSales">0</div><div class="s">all time</div></div>
+  <div class="card stat"><div class="k">Revenue</div><div class="n" id="kRev">₹0</div><div class="s">all time</div></div>
+  <div class="card stat"><div class="k">Page visits</div><div class="n" id="kViews">0</div><div class="s">times your product pages were opened</div></div>
+  <div class="card stat"><div class="k">Conversion</div><div class="n" id="kConv">–</div><div class="s">visits that bought</div></div>
+</div>
 <section class="card">
   <h2>Your products</h2>
   <div id="prods"><div class="empty">Loading…</div></div>
@@ -221,11 +240,18 @@ const pad = (n) => String(n).padStart(2, "0");
 function toLocal(ts) { const d = new Date((ts + 19800) * 1000); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; }
 const hm = (m) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"});
+function drawKpis() {
+  const sum = (k) => S.products.reduce((a, p) => a + (+p[k] || 0), 0), sales = sum("sales"), views = sum("views");
+  $("kpis").hidden = !S.products.length;
+  $("kSales").textContent = fmt(sales); $("kRev").textContent = "₹" + fmt(Math.round(sum("revenue")));
+  $("kViews").textContent = fmt(views); $("kConv").textContent = views ? (Math.round(Math.min(sales, views) / views * 1000) / 10) + "%" : "–";
+}
 function drawProds() {
-  const fee = S.plan_fee;
+  const fee = S.plan_fee; drawKpis();
   $("prods").innerHTML = S.products.length ? S.products.map(p => `<div class="prod">
       <div class="cv" style="${p.cover ? `background-image:url('${esc(p.cover)}')` : ""}">${p.cover ? "" : ({event: "🎟", booking: "🗓", locked: "🔒"}[p.type] || "📦")}</div>
-      <div><b>${esc(p.title)}</b> ${p.enabled ? (sellable() ? "" : `<span class="badge warn">can't be bought yet</span>`) : `<span class="badge">hidden</span>`}<div class="meta">${TYPE_LABEL[p.type || "file"]} · ₹${fmt(p.price)}${p.mrp ? ` <s>₹${fmt(p.mrp)}</s>` : ""} · ${fmt(p.sales || 0)} sold${p.stock_left != null ? ` · ${p.stock_left} left` : ""} · ₹${fmt(p.revenue || 0)}${p.when ? " · " + esc(p.when) : ""}${p.seats_left != null ? ` · ${p.seats_left} seats left` : ""}${(p.type || "file") === "file" ? " · " + esc(p.file_name || (p.link ? "🔗 link" : "")) : ""}</div></div>
+      <div><b>${esc(p.title)}</b> ${p.enabled ? (sellable() ? "" : `<span class="badge warn">can't be bought yet</span>`) : `<span class="badge">hidden</span>`}<div class="meta">${TYPE_LABEL[p.type || "file"]}${p.stock_left != null ? ` · ${p.stock_left} left` : ""}${p.when ? " · " + esc(p.when) : ""}${p.seats_left != null ? ` · ${p.seats_left} seats left` : ""}${(p.type || "file") === "file" ? " · " + esc(p.file_name || (p.link ? "🔗 link" : "")) : ""}</div></div>
+      <div class="nums"><div><span>Price</span><b>₹${fmt(p.price)}</b></div><div><span>Sales</span><b>${fmt(p.sales || 0)}</b></div><div class="rev"><span>Revenue</span><b>₹${fmt(p.revenue || 0)}</b></div></div>
       <div class="acts"><button class="btn sm" type="button" data-copy="${esc(p.url)}">Copy link</button><a class="btn ghost sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open</a>
         <button class="btn ghost sm" type="button" data-edit="${esc(p.id)}">Edit</button>
         <button class="btn ghost sm" type="button" data-dup="${esc(p.id)}" title="Make a hidden copy">Duplicate</button>
