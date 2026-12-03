@@ -6,7 +6,7 @@
 {{ logo.icon_links() }}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ brand }} · {{ {"privacy": "Privacy policy", "terms": "Terms", "data-deletion": "Data deletion", "deletion": "Deletion status", "refund": "Refund and cancellation policy", "contact": "Contact us", "shipping": "Delivery policy"}[page] }}</title>
-<meta name="description" content="{{ brand }} {{ {"privacy": "privacy policy: what data the Instagram DM automation stores and why.", "terms": "terms of use.", "data-deletion": "data deletion: how to remove your data.", "deletion": "data deletion status.", "refund": "refund and cancellation policy for paid plans.", "contact": "contact details and support.", "shipping": "delivery policy: plans are activated online instantly."}[page] }}">
+<meta name="description" content="{{ brand }} {{ {"privacy": "privacy policy: what data the Instagram DM automation stores and why.", "terms": "terms of use.", "data-deletion": "data deletion: how to remove your data.", "deletion": "data deletion status.", "refund": "refund and cancellation policy for plans, and refunds for purchases from creators.", "contact": "contact details and support.", "shipping": "delivery policy: plans are activated online instantly."}[page] }}">
 <link rel="canonical" href="{{ site_url }}/{{ page }}">
 {% include "_style.html" %}
 <style>
@@ -33,12 +33,16 @@
     <li><b>Counts:</b> how many DMs, replies and links were sent.</li>
     <li><b>Contacts:</b> the Instagram usernames of people who interact with your automations, and the email address or phone number they choose to send in the DM when your automation asks for it, or through the signup form on your link page. Only you can see and export them.</li>
     <li><b>Link clicks and sales:</b> when someone taps a link in a DM, we count the click and keep a small cookie on their browser for 30 days (which DM link they tapped, and a random visitor ID). If they later pay on a creator's payment page that sends them to a {{ brand }} sales link, the sale (product, price, which automation) is credited to that DM. We don't receive their payment or card details.</li>
+    <li><b>Selling (only if you sell on {{ brand }}):</b> your Razorpay Key ID and Key Secret (the secret stored encrypted), and for each order the
+      buyer's name, email, phone if you ask for it, what they bought and the Razorpay order and payment IDs, so we can deliver the purchase and
+      show it in your Payments. Card and UPI details are handled by Razorpay; we never see them.</li>
     <li><b>Notifications:</b> if you turn them on, the push address your browser gives us, so we can alert you about leads, sales and account problems.</li>
     <li><b>AI Inbox (only if you turn on AI replies):</b> the last 40 messages of each DM conversation, so the AI can answer in context and you can read them in the inbox.</li>
   </ul>
   <h2>How we use it</h2>
   <p>Only to run the automation you set up: reading comments and messages on your account, replying, sending DMs and checking whether someone follows you before sending your link. We don't sell data, show ads or use it for anything else.</p>
   <h2>Where it's stored</h2>
+  <p>Payments for products and courses are processed by Razorpay in the creator's own Razorpay account.</p>
   <p>On Vercel (hosting) and Upstash (database), service providers that process data on our behalf. If you turn on AI replies, the DM conversation and the details you give the AI (your FAQ, products and links) are sent to Anthropic, which runs the Claude AI model, to write each reply. Anthropic processes it on our behalf and doesn't use it to train its models.</p>
   <p>If you turn on <b>Integrations</b>, new leads (username, email or phone, the automation) are also sent to the webhook address you choose, such as your own Google Sheet or Zapier. That service then handles them under its own terms.</p>
   <h2>Your choices</h2>
@@ -46,7 +50,7 @@
   {% if contact_email %}<h2>Contact</h2><p><a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>{% endif %}
 
   {% elif page == "terms" %}
-  <div class="label">Last updated 11 Nov 2026</div>
+  <div class="label">Last updated 3 Dec 2026</div>
   <h1>Terms of use</h1>
   {% if business.legal %}<p>{{ brand }} is a service operated by <b>{{ business.legal }}</b>{% if business.address %}, {{ business.address }}{% endif %}. In these terms, "we" means {{ brand }} and its operator.</p>{% endif %}
   <ol>
@@ -55,6 +59,14 @@
     <li>Instagram sets limits (for example one DM per comment, within 7 days, and hourly request limits). Messages can be delayed or refused by Instagram, and we can't guarantee delivery.</li>
     <li>The free plan includes a monthly number of DMs shown in your dashboard. We may change plans and limits with notice.</li>
     <li>Paid plans are prepaid for one month or one year, in Indian rupees with taxes included, and paid through Razorpay. They don't renew automatically: a plan ends on its end date unless you pay again. Refunds follow our <a href="/refund">refund and cancellation policy</a>.</li>
+    <li><b>Selling products and courses.</b> When you sell through {{ brand }}, buyers pay into <b>your own Razorpay account</b>
+      using the API keys you connect on the Payments page. You are the seller: the sale, the money, GST and other taxes, delivery of what
+      you promise, customer support and refunds are between you and your buyer, under your Razorpay account's terms. {{ brand }} only
+      provides the sales page, checkout and delivery tools; we don't receive or hold the money and take no fee from these sales.
+      Each plan includes a monthly number of sales (shown on the pricing page); past it, your pages stop taking new orders until you
+      upgrade or the month resets. Orders already paid are always delivered.</li>
+    <li>You can disconnect your Razorpay keys at any time on the Payments page. We store the Key Secret encrypted and use it only to
+      create orders for your pages, confirm their payments and deliver what was bought.</li>
     <li>AI replies are written by an AI model from what you give it. They can be wrong: check your AI Inbox, keep your FAQ up to date, and turn AI replies off any time.</li>
     <li>We may pause accounts that abuse the service or put it at risk.</li>
     <li>The service is provided as is. You can stop using it and delete your data at any time.</li>
@@ -78,6 +90,8 @@
   <p>Paid plans are prepaid for one month or one year and <b>don't renew automatically</b>, so there's no subscription to cancel:
     your plan simply ends on its end date, shown on the Plan &amp; billing page, and your account moves to the Free plan. You can stop using {{ brand }}
     or delete your account at any time.</p>
+  <p>This policy covers {{ brand }} plans that creators buy from us. <b>Bought a product or course from a creator?</b> See
+    <a href="#buyers">Purchases from creators</a> below.</p>
   <h2>Refunds</h2>
   <ul>
     <li><b>First payment:</b> if {{ brand }} isn't right for you, ask for a full refund within <b>7 days</b> of your first paid plan purchase.</li>
@@ -89,6 +103,18 @@
   <p>{% if contact_email %}Email <a href="mailto:{{ contact_email }}?subject=Refund%20request">{{ contact_email }}</a>{% else %}Contact us{% endif %}
     from the email you sign in with, with the receipt number from your Plan &amp; billing page. Approved refunds are sent to the original
     payment method through Razorpay within <b>5–7 business days</b>.</p>
+  <h2 id="buyers">Purchases from creators</h2>
+  <p>Products, courses, events and calls on a creator's {{ brand }} page are sold by <b>that creator</b>, and the payment goes to the
+    creator's own Razorpay account. {{ brand }} doesn't receive that money, so refunds and cancellations for these purchases follow the
+    creator's own policy and are made by the creator.</p>
+  <ul>
+    <li><b>To ask for a refund:</b> reply to your purchase email or contact the creator through their Instagram or link page. Include
+      the email you bought with and your order details.</li>
+    <li><b>Didn't get your access link?</b> Check your spam folder first. Links usually arrive within minutes; if a payment went through
+      and nothing arrived within a few hours, contact the creator{% if contact_email %} or write to <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>
+      and we'll help you reach them{% endif %}.</li>
+    <li>If a creator doesn't respond, you can raise a dispute with your bank or card issuer, or through Razorpay.</li>
+  </ul>
 
   {% elif page == "shipping" %}
   <div class="label">Last updated {{ updated }}</div>
@@ -97,6 +123,10 @@
     succeeds, and you can see it on the Plan &amp; billing page together with your receipt.</p>
   <p>If a paid plan isn't active within 30 minutes of a successful payment, {% if contact_email %}email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% else %}contact us{% endif %}
     with your receipt and we'll fix it or refund you.</p>
+  <h2>Products and courses from creators</h2>
+  <p>Digital products and courses bought on a creator's page are delivered online: the access link is shown right after payment and
+    emailed to the buyer, usually within minutes. Events and calls get a confirmation and a reminder on the day. The creator is the
+    seller and is responsible for what they deliver; see <a href="/refund#buyers">purchases from creators</a> for refunds.</p>
 
   {% elif page == "contact" %}
   <h1>Contact us</h1>
