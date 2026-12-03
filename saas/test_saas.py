@@ -316,8 +316,19 @@ class SaasTest(unittest.TestCase):
         import onboarding
         self.signin(email="slow@example.com")
         page = self.c.get("/connect").get_data(as_text=True)
+        self.assertIn("Quick check before Instagram", page)  # account type first, then the button
+        self.assertNotIn('href="/login"', page)
+        self.assertIn("Account type and tools", self.c.get("/connect?pre=personal").get_data(as_text=True))
+        self.assertIn("Professional dashboard", self.c.get("/connect?pre=unsure").get_data(as_text=True))
+        page = self.c.get("/connect?pre=switched").get_data(as_text=True)
         self.assertIn("Keep your Instagram password handy", page)
+        self.assertIn('href="/login"', page)
         self.assertNotIn("Stuck at Instagram", page)
+        ig = self.c.get("/connect?pre=pro", headers={"User-Agent": "Mozilla/5.0 (iPhone) Instagram 300.0"}).get_data(as_text=True)
+        self.assertIn("inside Instagram's browser", ig)
+        self.assertIn("Open in Safari", ig)
+        import funnel
+        self.assertEqual((funnel.people("said_pro") >= {users.by_email("slow@example.com")["id"]}, len(funnel.people("said_personal"))), (True, 1))
         self.c.get("/login")  # off to Instagram, never comes back
         page = self.c.get("/connect").get_data(as_text=True)
         self.assertIn("Stuck at Instagram's login?", page)
