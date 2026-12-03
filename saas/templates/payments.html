@@ -149,9 +149,7 @@ async function load() {
   $("kMeta").textContent = `${D.change == null ? "" : "· "}${D.count} sale${D.count === 1 ? "" : "s"} · ₹${fmt(D.gross)} paid by buyers`;
   const cur = $("item").value;
   $("item").innerHTML = `<option value="">All products</option>` + D.items.map(t => `<option ${t === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
-  const p = D.payout;
-  $("payStatus").className = "badge " + (p.status === "activated" ? "on" : "");
-  $("payStatus").textContent = p.status === "activated" ? "Payouts: Active" : p.status ? "Payouts: " + p.status : "Payouts: not set up";
+  drawPayStatus();
   $("csv").href = "/api/payments.csv?" + qs();
   chart(D.series, D.step); draw();
 }
@@ -181,7 +179,14 @@ function draw() {
 const BSTATUS = {activated: ["on", "Active"], under_review: ["", "Under review by Razorpay"], requested: ["", "Under review by Razorpay"],
                  needs_clarification: ["bad", "Razorpay needs more details"], suspended: ["bad", "Payouts paused"]};
 let BANK = null;
+function drawPayStatus() {
+  const k = (BANK && BANK.keys) || {}, p = (D && D.payout) || {}, b = $("payStatus");
+  const [on, text] = k.connected ? [true, k.test ? "Razorpay: test mode" : "Razorpay: connected"]
+    : p.status === "activated" ? [true, "Payouts: Active"] : p.status ? [false, "Payouts: " + p.status] : [false, "Payments: not set up"];
+  b.className = "badge " + (on ? "on" : ""); b.textContent = text;
+}
 function drawKeys() {
+  drawPayStatus();
   const k = BANK.keys || {};
   $("kBtn").hidden = false;
   $("rzpCard").classList.toggle("need", !k.connected && !BANK.can_sell);
