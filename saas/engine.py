@@ -20,6 +20,26 @@ import plans
 
 API_VERSION = os.environ.get("IG_API_VERSION", "v23.0")
 GRAPH = f"https://graph.instagram.com/{API_VERSION}"
+FB_GRAPH = f"https://graph.facebook.com/{os.environ.get('FB_API_VERSION', API_VERSION)}"
+FB_POST_FIELDS = "id,message,created_time,full_picture,permalink_url"
+
+
+def is_facebook(acc):
+    """A Facebook Page (Messenger) instead of an Instagram account."""
+    return (acc or {}).get("platform") == "facebook"
+
+
+def fb_post(p):
+    """A Facebook Page post in the shape the app uses for Instagram media."""
+    return {"id": p.get("id", ""), "caption": p.get("message", ""), "timestamp": p.get("created_time") or "",
+            "media_url": p.get("full_picture", ""), "thumbnail_url": p.get("full_picture", ""), "permalink": p.get("permalink_url", ""),
+            "media_type": "IMAGE" if p.get("full_picture") else "TEXT", "media_product_type": "FEED", "comments_count": None}
+
+
+def fb_comment(c):
+    frm = c.get("from") or {}
+    return {"id": c.get("id", ""), "text": c.get("message", ""), "timestamp": c.get("created_time", ""),
+            "username": frm.get("name", ""), "from": {"id": frm.get("id", ""), "username": frm.get("name", "")}}
 
 # Meta's "too many requests" errors. Each failed call still counts, so after one we pause that account.
 RATE_LIMIT_CODES = (4, 17, 32, 613)
@@ -81,27 +101,64 @@ class Instagram:
             alert(self.acc, "rate", "Instagram is slowing your DMs", "Too many DMs in a short time. ReplyInbox waits and continues on its own.", "/app/activity", 6 * 3600)
         raise RuntimeError(f"{r.status_code}: {r.text}")
 
+    @property
+    def base(self):
+        return FB_GRAPH if is_facebook(self.acc) else GRAPH
+
     def get(self, path, **params):
         if self.acc.get("demo"):  # demo account: sample data, no Instagram call
             import demo
             return demo.ig_get(path, params)
+        if is_facebook(self.acc):
+            return self._fb_get(path, params)
         params["access_token"] = self.acc["token"]
         return self._check(requests.get(f"{GRAPH}/{path}", params=params, timeout=20))
+
+    def _raw_get(self, path, **params):
+        params["access_token"] = self.acc["token"]
+        return self._check(requests.get(f"{self.base}/{path}", params=params, timeout=20))
+
+    def _fb_get(self, path, params):
+        """The same questions the app asks Instagram, asked of a Facebook Page, answered in Instagram's shape."""
+        fields = params.pop("fields", "")
+        page = self.acc["id"]
+        if path == "me/media":
+            got = self._raw_get(f"{page}/posts", fields=FB_POST_FIELDS, **params)
+            return {**got, "data": [fb_post(p) for p in got.get("data") or []]}
+        if path == "me":
+            me = self._raw_get(page, fields="id,name,followers_count,fan_count,picture{url}")
+            return {"id": me.get("id"), "user_id": me.get("id"), "username": me.get("name", ""), "name": me.get("name", ""),
+                    "followers_count": me.get("followers_count") or me.get("fan_count"), "media_count": None,
+                    "profile_picture_url": ((me.get("picture") or {}).get("data") or {}).get("url", "")}
+        if path.endswith("/insights"):
+            return {"data": []}  # reel insights are Instagram only
+        if path.endswith("/comments"):
+            got = self._raw_get(path, fields="id,message,created_time,from", **params)
+            return {**got, "data": [fb_comment(c) for c in got.get("data") or []]}
+        if "caption" in fields:
+            return fb_post(self._raw_get(path, fields=FB_POST_FIELDS))
+        if "username" in fields:  # a person who messaged the Page (follows can't be checked on Facebook)
+            try:
+                name = self._raw_get(path, fields="name").get("name", "")
+            except RuntimeError:
+                name = ""
+            return {"username": name, "is_user_follow_business": True}
+        return self._raw_get(path, **({"fields": fields} if fields else {}), **params)
 
     def post(self, path, payload=None, **params):
         if self.acc.get("demo"):
             return {"id": "demo"}
         params["access_token"] = self.acc["token"]
-        return self._check(requests.post(f"{GRAPH}/{path}", params=params, json=payload, timeout=20))
+        return self._check(requests.post(f"{self.base}/{path}", params=params, json=payload, timeout=20))
 
     def delete(self, path, payload=None, **params):
         if self.acc.get("demo"):
             return {"success": True}
         params["access_token"] = self.acc["token"]
-        return self._check(requests.delete(f"{GRAPH}/{path}", params=params, json=payload, timeout=20))
+        return self._check(requests.delete(f"{self.base}/{path}", params=params, json=payload, timeout=20))
 
     def reply_to_comment(self, comment_id, text):
-        return self.post(f"{comment_id}/replies", {"message": vary(text)})
+        return self.post(f"{comment_id}/{'comments' if is_facebook(self.acc) else 'replies'}", {"message": vary(text)})
 
     def send_dm(self, recipient, message):
         """recipient is {"comment_id": ...} for a private reply, or {"id": igsid} inside a chat."""
@@ -316,10 +373,11 @@ def uses_button_flow(rule):
             or rule.get("followup_on"))
 
 
-def pick_reply(replies):
-    """One line at random (identical repeats look like spam), starting with an @mention."""
+def pick_reply(replies, mention=True):
+    """One line at random (identical repeats look like spam), starting with an @mention (Instagram only: on Facebook
+    "@Full Name" is plain text, not a tag)."""
     line = random.choice([l.strip() for l in replies.splitlines() if l.strip()])
-    return line if "{username}" in line else "@{username} " + line
+    return line if "{username}" in line or not mention else "@{username} " + line
 
 
 # ---------- flows ----------
@@ -363,7 +421,7 @@ def handle_comment(acc, value):
     reply = rule.get("comment_reply", DEFAULT_COMMENT_REPLY) if rule.get("replies_on", True) and not live else ""
     if reply.strip():
         try:
-            ig.reply_to_comment(comment_id, fill(pick_reply(reply)))
+            ig.reply_to_comment(comment_id, fill(pick_reply(reply, mention=not is_facebook(acc))))
             store.count(acc["id"], "comment_replies")
             store.log_activity(acc["id"], media_id, username, text, "comment_reply", "ok")
         except Exception as e:
@@ -1391,6 +1449,17 @@ def reel_tips(row, avg_per_1k):
     return tips or ["Doing fine. Tips appear here when a number stands out."]
 
 
+def page_comment(v):
+    """A new comment on a Facebook Page post (the "feed" webhook), in the shape Instagram's comment webhook has."""
+    if v.get("item") != "comment" or v.get("verb") != "add" or not v.get("comment_id"):
+        return None
+    frm = v.get("from") or {}
+    post = v.get("post_id", "")
+    parent = v.get("parent_id", "")
+    return {"id": v["comment_id"], "text": v.get("message", ""), "from": {"id": str(frm.get("id", "")), "username": frm.get("name", "")},
+            "media": {"id": post}, "parent_id": parent if parent and parent != post else ""}
+
+
 def dispatch(body, run):
     """Routes a webhook body to the connected accounts it belongs to. run(fn, *args) executes a task."""
     for entry in body.get("entry", []):
@@ -1398,7 +1467,11 @@ def dispatch(body, run):
         if not acc or acc.get("paused"):
             continue
         for change in entry.get("changes", []):
-            if change.get("field") == "comments":
+            if change.get("field") == "feed" and is_facebook(acc):
+                c = page_comment(change.get("value") or {})
+                if c:
+                    run(handle_comment, acc, c)
+            elif change.get("field") == "comments":
                 run(handle_comment, acc, change.get("value", {}))
             elif change.get("field") == "live_comments":
                 run(handle_comment, acc, {**change.get("value", {}), "_live": True})

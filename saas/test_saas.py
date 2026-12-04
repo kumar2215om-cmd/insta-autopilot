@@ -1869,6 +1869,101 @@ class SaasTest(unittest.TestCase):
         self.assertEqual(len(q), 1)
         self.assertIn(f"/v2/publish/https://replyinbox.in/hooks/publish/{pid}?sig={scheduler.hook_sig(pid)}", q[0][1])
 
+    def test_facebook_page_auto_dm(self):
+        """Connect a Facebook Page; a comment with the keyword on a Page post gets a Messenger DM and a public reply."""
+        self.login()  # @creator on Instagram
+        self.assertIn("error=", self.c.get("/login/facebook").location)  # not switched on yet
+        self.assertNotIn(b"Connect a Facebook Page", self.c.get("/connect").data)
+        for name, value in (("FB_APP_ID", "fbapp"), ("FB_APP_SECRET", "fbshh")):
+            p = mock.patch.object(saas, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        env = mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "om@example.com", "SCHEDULE_ACCOUNTS": "all"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.assertIn(b"Connect a Facebook Page", self.c.get("/connect").data)  # once an Instagram account is connected
+        self.assertIn(b'href="/login/facebook"', self.c.get("/app").data)  # and in the account switcher
+        fresh = saas.app.test_client()  # first-time sign-up: Instagram only, no Facebook choice
+        self.signin(fresh, "new@example.com")
+        with mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "all"}):
+            self.assertNotIn(b"Connect a Facebook Page", fresh.get("/connect").data)
+        r = self.c.get("/login/facebook")
+        q = parse_qs(urlparse(r.location).query)
+        self.assertTrue(r.location.startswith("https://www.facebook.com/"))
+        self.assertIn("pages_messaging", q["scope"][0])
+        pages = {"data": [{"id": "5005", "name": "Om Kumar Page", "access_token": "PAGETOKEN", "picture": {"data": {"url": "https://p/x.jpg"}}},
+                          {"id": "6006", "name": "Other Page", "access_token": "OTHER"}]}
+        real_get = self.ig.get
+
+        def fb_get(url, params=None, **kw):
+            if url.endswith("/me/accounts"):
+                return Resp(pages)
+            if url.endswith("/5005/posts"):
+                return Resp({"data": [{"id": "5005_77", "message": "Comment GUIDE for the guide", "created_time": "2026-12-01T10:00:00+0000",
+                                       "full_picture": "https://p/post.jpg", "permalink_url": "https://facebook.com/5005/posts/77"}]})
+            return real_get(url, params=params, **kw)
+        with mock.patch.object(engine.requests, "get", fb_get):
+            r = self.c.get(f"/auth/fb/callback?code=fbcode&state={q['state'][0]}")
+            self.assertTrue(r.location.endswith("/connect/facebook"))  # two Pages: pick one
+            page = self.c.get("/connect/facebook").data
+            self.assertIn(b"Om Kumar Page", page)
+            self.assertNotIn(b"PAGETOKEN", page)  # Page tokens never reach the browser
+            self.assertEqual(self.c.post("/connect/facebook/9999").status_code, 302)
+            r = self.c.post("/connect/facebook/5005")
+            self.assertTrue(r.location.endswith("/app/automations"))
+            acc = store.load_account("5005")
+            self.assertEqual((acc["platform"], acc["username"], acc["token"]), ("facebook", "Om Kumar Page", "PAGETOKEN"))
+            sub = [c for c in self.ig.calls if "graph.facebook.com" in c[1] and c[1].endswith("/5005/subscribed_apps")]
+            self.assertEqual(len(sub), 1)
+            me = self.c.get("/api/me").get_json()["account"]
+            self.assertEqual((me["id"], me["platform"]), ("5005", "facebook"))
+            reels = self.c.get("/api/reels").get_json()["reels"]  # Page posts, in the shape the Auto DM editor knows
+            self.assertEqual((reels[0]["id"], reels[0]["caption"], reels[0]["thumbnail_url"]), ("5005_77", "Comment GUIDE for the guide", "https://p/post.jpg"))
+        app_page = self.c.get("/app/automations").data
+        self.assertIn(b"const IS_FB = true", app_page)
+        self.assertNotIn(b'href="/app/schedule"', app_page)  # posting is Instagram only
+        self.assertNotIn(b'href="/app/report"', app_page)
+        r = self.put_rule("5005_77", keywords=["GUIDE"], require_follow=False, comment_reply="Check Messenger 📩", dm="Here https://g.com")
+        self.assertEqual(r.status_code, 200, r.get_json())
+
+        def page_hook(value, secret=b"fbshh"):
+            raw = json.dumps({"object": "page", "entry": [{"id": "5005", "time": 1, "changes": [{"field": "feed", "value": value}]}]}).encode()
+            return self.c.post("/webhook", data=raw, headers={"X-Hub-Signature-256": "sha256=" + hmac.new(secret, raw, hashlib.sha256).hexdigest(),
+                                                               "Content-Type": "application/json"})
+        comment = {"item": "comment", "verb": "add", "comment_id": "77_901", "post_id": "5005_77", "parent_id": "5005_77",
+                   "message": "GUIDE please", "from": {"id": "4242", "name": "Riya Sharma"}, "created_time": 1}
+        self.assertEqual(page_hook(comment, b"wrong").status_code, 403)
+        before = len(self.ig.calls)
+        self.assertEqual(page_hook(comment).status_code, 200)
+        calls = self.ig.calls[before:]
+        dm = [c for c in calls if c[1].endswith("/5005/messages")]
+        self.assertTrue(dm and dm[0][1].startswith("https://graph.facebook.com/"))
+        self.assertEqual(dm[0][2]["recipient"], {"comment_id": "77_901"})
+        self.assertIn("https://", json.dumps(dm[0][2]["message"]))
+        reply = [c for c in calls if c[1].endswith("/77_901/comments")]
+        self.assertEqual(reply[0][2], {"message": "Check Messenger 📩"})
+        self.assertFalse([c for c in calls if "graph.instagram.com" in c[1]])
+        # the Page's own comment, a reply inside a thread, a like and a repeat do nothing
+        before = len(self.ig.calls)
+        page_hook({**comment, "comment_id": "77_902", "from": {"id": "5005", "name": "Om Kumar Page"}})
+        page_hook({**comment, "comment_id": "77_903", "parent_id": "77_901"})
+        page_hook({"item": "reaction", "verb": "add", "post_id": "5005_77", "from": {"id": "4242"}})
+        page_hook(comment)
+        self.assertFalse([c for c in self.ig.calls[before:] if c[1].endswith("/messages")])
+        # a keyword sent in Messenger
+        self.assertEqual(self.put_rule("kw:PRICE", keywords=["PRICE"], require_follow=False, dm="Price list https://p.com").status_code, 200)
+        raw = json.dumps({"object": "page", "entry": [{"id": "5005", "time": 1, "messaging": [
+            {"sender": {"id": "4242"}, "recipient": {"id": "5005"}, "timestamp": 1, "message": {"mid": "m1", "text": "price?"}}]}]}).encode()
+        before = len(self.ig.calls)
+        self.c.post("/webhook", data=raw, headers={"X-Hub-Signature-256": "sha256=" + hmac.new(b"fbshh", raw, hashlib.sha256).hexdigest(),
+                                                   "Content-Type": "application/json"})
+        sent = [c for c in self.ig.calls[before:] if c[1].endswith("/5005/messages")]
+        self.assertTrue(sent and sent[0][1].startswith("https://graph.facebook.com/"), self.ig.calls[before:])
+        self.assertEqual(sent[0][2]["recipient"], {"id": "4242"})
+        # Instagram accounts still work as before
+        self.c.post("/api/switch", json={"id": "1789"})
+        self.assertNotIn(b"const IS_FB = true", self.c.get("/app/automations").data)
+
     def test_copy_automation_to_other_account(self):
         """⋮ Copy to another account saves it there and keeps you on the account you're on."""
         self.login()  # @creator (1789)

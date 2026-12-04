@@ -64,7 +64,7 @@ def _env(name, default=""):
 def available(acc):
     """Whether this account sees Schedule posts (SCHEDULE_ACCOUNTS: usernames/ids, or "all")."""
     allow = {a.strip().lstrip("@").lower() for a in _env("SCHEDULE_ACCOUNTS").split(",") if a.strip()}
-    return bool(acc) and ("all" in allow or str(acc.get("id")) in allow or (acc.get("username") or "").lower() in allow)
+    return bool(acc) and acc.get("platform") != "facebook" and ("all" in allow or str(acc.get("id")) in allow or (acc.get("username") or "").lower() in allow)
 
 
 def can_publish(acc):

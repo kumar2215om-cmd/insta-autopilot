@@ -236,9 +236,10 @@
       <summary aria-label="Switch Instagram account"><span>Switch account</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5 5 5-5M7 9l5-5 5 5"></path></svg></summary>
       <div class="swmenu">
         {% for a in linked %}
-          <button type="button" data-switch="{{ a.id }}">{% if a.pic %}<img src="{{ a.pic }}" alt="">{% else %}<span class="av" aria-hidden="true"></span>{% endif %}@{{ a.username }}</button>
+          <button type="button" data-switch="{{ a.id }}">{% if a.pic %}<img src="{{ a.pic }}" alt="">{% else %}<span class="av" aria-hidden="true"></span>{% endif %}{{ a.username if a.platform == "facebook" else "@" ~ a.username }}</button>
         {% endfor %}
         <a href="/connect">＋ Add another Instagram account</a>
+        {% if fb_ready %}<a href="/login/facebook">＋ Connect a Facebook Page</a>{% endif %}
         {% if user %}<span style="display:block; padding:8px 10px 2px; font-size:12px; color:#8F8A9C; overflow-wrap:anywhere">Signed in as {{ user.email }}</span>{% endif %}
       </div>
     </details>
