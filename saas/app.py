@@ -1821,6 +1821,53 @@ def save_rule(acc, key, data):
     return rules
 
 
+def _other_account(target):
+    """Another Instagram account of the signed-in owner (for copying automations to it), or None."""
+    if session.get("member") or not users.owns(current_user(), str(target or "")):
+        return None
+    return store.load_account(str(target))
+
+
+@app.get("/api/accounts/<target>/reels")
+def api_other_reels(target):
+    """The posts and reels of another of your accounts, to pick one when copying an automation there."""
+    other = _other_account(target)
+    if not other:
+        return jsonify(error="That account isn't connected to your login."), 403
+    cached = store.get_json(store.account_key(other["id"], "stats"))
+    if cached and cached.get("reels"):
+        return jsonify(reels=cached["reels"][:60], username=other.get("username", ""))
+    try:
+        media = all_media(engine.Instagram(other))
+    except Exception as e:
+        return jsonify(error=f"Couldn't load @{other.get('username', '')}'s posts: {e}", reels=[]), 502
+    return jsonify(reels=media[:60], username=other.get("username", ""))
+
+
+@app.post("/api/rules/<key>/copy-to")
+def api_copy_to_account(key):
+    """Copies one automation to another of your Instagram accounts, without switching to it."""
+    acc, data = current_account(), request.get_json(force=True) or {}
+    other = _other_account(data.get("to"))
+    if not other or other["id"] == acc["id"]:
+        return jsonify(error="That account isn't connected to your login."), 403
+    rule = (store.load_rules(acc["id"]).get("reels") or {}).get(key)
+    if not rule:
+        return jsonify(error="Automation not found."), 404
+    dest = str(data.get("target_key") or key)
+    if not valid_rule_key(dest):
+        return jsonify(error="Pick where to use it."), 400
+    if (store.load_rules(other["id"]).get("reels") or {}).get(dest) and not data.get("replace"):
+        return jsonify(error=f"@{other.get('username', '')} already has an automation there. Pick another post.", exists=True), 409
+    body = {**rule, "since": ""}
+    body.pop("auto", None)
+    try:
+        save_rule(other, dest, body)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(ok=True, username=other.get("username", ""), key=dest)
+
+
 @app.post("/api/rules/<key>/copy")
 def api_copy_rule(key):
     """Copies one automation to other reels and / or new keywords. Existing automations are kept unless "replace" is set."""
