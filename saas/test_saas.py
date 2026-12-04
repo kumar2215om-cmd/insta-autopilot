@@ -59,7 +59,7 @@ class FakeInstagram:
              "media_product_type": "REELS", "comments_count": 50},
         ]
 
-    def get(self, url, params=None, timeout=None):
+    def get(self, url, params=None, timeout=None, **kw):
         self.calls.append(("GET", url, params))
         if url.endswith("/access_token"):
             return Resp({"access_token": "LONG", "expires_in": 5184000})
@@ -87,6 +87,8 @@ class FakeInstagram:
             return Resp({"error": {"code": 190, "message": "Session invalidated"}}, 400)
         if url.endswith("/oauth/access_token"):
             return Resp({"access_token": "SHORT", "user_id": 1789, "permissions": []})
+        if url.endswith("/media_publish"):
+            return Resp({"id": "18000001"})
         if url.endswith("/messages") and self.fail_dm:
             return Resp({"error": {"code": 10, "error_subcode": 2534001}}, 400)
         return Resp({"success": True, "id": "x"})
@@ -1736,6 +1738,136 @@ class SaasTest(unittest.TestCase):
         r = self.c.post("/api/rules/555/copy", json={"targets": ["777"], "replace": True}).get_json()
         self.assertEqual(r["rules"]["reels"]["777"]["dm"], "Prompts https://p.com")
         self.assertEqual(self.c.post("/api/rules/999/copy", json={"targets": ["1"]}).status_code, 404)
+
+    def test_scheduled_posts(self):
+        import scheduler
+        import videos
+        self.login()
+        self.assertEqual(self.c.get("/app/schedule").status_code, 302)  # not for everyone until Meta approves posting
+        self.assertEqual(self.c.get("/api/schedule").status_code, 403)
+        env = mock.patch.dict(os.environ, {"SCHEDULE_ACCOUNTS": "@Creator"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.assertEqual(self.c.get("/app/schedule").status_code, 200)
+        self.assertFalse(self.c.get("/api/schedule").get_json()["can_publish"])
+        # the normal login never asks for posting; "Allow posting" does
+        self.assertNotIn("content_publish", self.c.get("/login").location)
+        r = self.c.get("/login?publish=1")
+        self.assertIn("instagram_business_content_publish", parse_qs(urlparse(r.location).query)["scope"][0])
+        self.c.get("/auth/callback?code=abc&state=" + parse_qs(urlparse(r.location).query)["state"][0])
+        self.assertTrue(self.c.get("/api/schedule").get_json()["can_publish"])
+
+        def photo(fid, name="p.jpg"):
+            store.set_json(f"s:file:{fid}", {"id": fid, "acc": "1789", "name": name, "size": 9, "type": "image/jpeg",
+                                              "blob": f"https://b.private.blob.vercel-storage.com/{fid}", "created": 1})
+            return f"/f/{fid}/{name}"
+        later = int(time.time()) + 3600
+        dm = {"on": True, "keywords": ["GUIDE"], "comment_reply": "Check DMs", "dm": "Here https://g.com"}
+        bad = [({"kind": "carousel", "photos": [photo("aaaaaa1")], "at": later}, "2 to 10"),
+               ({"kind": "photo", "photos": [photo("bbbbbb1", "p.png")], "at": later}, "JPEG"),
+               ({"kind": "photo", "photos": ["/f/nope12/x.jpg"], "at": later}, "missing"),
+               ({"kind": "photo", "photos": [photo("aaaaaa1")], "at": 1000}, "passed"),
+               ({"kind": "photo", "photos": [photo("aaaaaa1")], "at": later, "caption": "#a " * 31}, "hashtags"),
+               ({"kind": "photo", "photos": [photo("aaaaaa1")], "at": later, "auto_dm": {"on": True, "dm": ""}}, "Auto DM"),
+               ({"kind": "reel", "video": "nope", "at": later}, "video")]
+        for body, words in bad:
+            r = self.c.post("/api/schedule", json=body)
+            self.assertEqual(r.status_code, 400, body)
+            self.assertIn(words, r.get_json()["error"])
+
+        r = self.c.post("/api/schedule", json={"kind": "photo", "photos": [photo("aaaaaa1")], "at": later, "caption": "Comment GUIDE", "auto_dm": dm})
+        self.assertEqual(r.status_code, 200, r.get_json())
+        post = r.get_json()["post"]
+        self.assertEqual((post["status"], post["photos"]), ("scheduled", ["/f/aaaaaa1/p.jpg"]))
+        self.assertEqual(scheduler.run_due(store.load_account, saas.publish_auto_dm), 0)  # not yet
+        r = self.c.put(f"/api/schedule/{post['id']}", json={"kind": "photo", "photos": [photo("aaaaaa1")], "at": later + 60, "caption": "Edited", "auto_dm": dm})
+        self.assertEqual(r.get_json()["post"]["caption"], "Edited")
+        self.assertEqual(self.c.post(f"/hooks/publish/{post['id']}?sig=wrong").status_code, 403)
+        p = store.get_json(f"s:post:{post['id']}")
+        p["at"] = int(time.time()) - 5
+        scheduler.put({"id": "1789"}, p)
+        self.assertEqual(self.c.post(f"/hooks/publish/{post['id']}?sig={scheduler.hook_sig(post['id'])}").status_code, 200)
+        posts = self.c.get("/api/schedule").get_json()["posts"]
+        self.assertEqual((posts[0]["status"], posts[0]["media_id"], posts[0]["error"]), ("published", "18000001", ""))
+        made = [c for c in self.ig.calls if c[1].endswith("/me/media")]
+        self.assertTrue(made[0][2]["image_url"].endswith("/f/aaaaaa1/p.jpg"))
+        self.assertEqual(made[0][2]["caption"], "Edited")
+        self.assertIn({"creation_id": "x"}, [c[2] for c in self.ig.calls if c[1].endswith("/me/media_publish")])
+        rule = self.c.get("/api/rules").get_json()["reels"]["18000001"]  # Auto DM is on the new post
+        self.assertEqual((rule["keywords"], rule["dm"], rule["label"]), (["GUIDE"], "Here https://g.com", "Edited"))
+        self.assertEqual(self.c.put(f"/api/schedule/{post['id']}", json={}).status_code, 409)  # already out
+        published = len([c for c in self.ig.calls if c[1].endswith("/media_publish")])
+        scheduler.run_due(store.load_account, saas.publish_auto_dm)
+        self.assertEqual(len([c for c in self.ig.calls if c[1].endswith("/media_publish")]), published)  # never twice
+
+        # carousel, posted now; Instagram refuses it → failed with Instagram's words → retry
+        real_post = self.ig.post
+
+        def refuse(url, **kw):
+            if url.endswith("/me/media") and (kw.get("json") or {}).get("media_type") == "CAROUSEL":
+                return Resp({"error": {"code": 100, "message": "Invalid parameter", "error_user_msg": "The aspect ratio is not supported."}}, 400)
+            return real_post(url, **kw)
+        with mock.patch.object(engine.requests, "post", refuse):
+            r = self.c.post("/api/schedule", json={"kind": "carousel", "photos": [photo("aaaaaa1"), photo("cccccc1")], "now": True})
+        post = r.get_json()["post"]
+        self.assertEqual(post["status"], "failed")
+        self.assertIn("aspect ratio", post["error"])
+        self.assertEqual(len([c for c in self.ig.calls if (c[2] or {}).get("is_carousel_item")]), 2)
+        r = self.c.post(f"/api/schedule/{post['id']}/retry", json={})
+        self.assertEqual(r.get_json()["post"]["status"], "published")
+        self.assertEqual(self.c.get("/api/activity").status_code, 200)
+
+        # Reel: stored in pieces, sent to Instagram's upload server piece by piece, then waits for processing
+        v = {"id": "vid123456789", "acc": "1789", "name": "r.mp4", "size": videos.CHUNK + 10, "type": "video/mp4", "parts": 2,
+             "chunks": {"0": "https://b.private.blob.vercel-storage.com/0", "1": "https://b.private.blob.vercel-storage.com/1"}, "done": True}
+        store.set_json("s:video:vid123456789", v)
+        sent, checks = [], []
+
+        def upload(url, **kw):
+            if "rupload.facebook.com" in url:
+                sent.append((kw["headers"]["offset"], kw["headers"]["file_size"], kw["headers"]["Authorization"]))
+                return Resp({"success": True})
+            return real_post(url, **kw)
+
+        def status(url, params=None, **kw):
+            if (params or {}).get("fields") == "status_code,status":
+                checks.append(url)
+                return Resp({"status_code": "IN_PROGRESS" if len(checks) == 1 else "FINISHED"})
+            return self.ig.get(url, params=params, **kw)
+        with mock.patch.object(engine.requests, "post", upload), mock.patch.object(engine.requests, "get", status), \
+                mock.patch.object(videos, "delete", lambda v: store.redis("DEL", f"s:video:{v['id']}")):
+            r = self.c.post("/api/schedule", json={"kind": "reel", "video": "vid123456789", "caption": "Reel!", "now": True})
+            post = r.get_json()["post"]
+            self.assertEqual(post["status"], "publishing")  # Instagram is still processing it
+            self.assertEqual(sent, [("0", str(v["size"]), "OAuth LONG"), (str(videos.CHUNK), str(v["size"]), "OAuth LONG")])
+            reel = [c for c in self.ig.calls if c[1].endswith("/me/media") and (c[2] or {}).get("media_type") == "REELS"]
+            self.assertEqual(reel[0][2]["upload_type"], "resumable")
+            p = store.get_json(f"s:post:{post['id']}")
+            store.redis("ZADD", scheduler.DUE, 0, f"1789|{p['id']}")
+            scheduler.run_due(store.load_account, saas.publish_auto_dm)
+        self.assertEqual(store.get_json(f"s:post:{post['id']}")["status"], "published")
+        self.assertIsNone(store.get_json("s:video:vid123456789"))  # Instagram has its copy; ours is deleted
+
+        # delete a scheduled one; someone else's post isn't reachable
+        r = self.c.post("/api/schedule", json={"kind": "photo", "photos": [photo("aaaaaa1")], "at": later})
+        pid = r.get_json()["post"]["id"]
+        self.assertEqual(self.c.delete(f"/api/schedule/{pid}", json={}).get_json(), {"ok": True})
+        self.assertEqual(self.c.delete(f"/api/schedule/{pid}", json={}).status_code, 404)
+
+    def test_scheduled_post_wakes_qstash(self):
+        import scheduler
+        self.login()
+        acc = store.load_account("1789")
+        acc["can_publish"] = True
+        store.save_account(acc)
+        store.set_json("s:file:aaaaaa1", {"id": "aaaaaa1", "acc": "1789", "name": "p.jpg", "blob": "https://b/p", "created": 1})
+        with mock.patch.dict(os.environ, {"SCHEDULE_ACCOUNTS": "all", "QSTASH_TOKEN": "qs", "PUBLIC_URL": "https://replyinbox.in"}):
+            at = int(time.time()) + 600
+            r = self.c.post("/api/schedule", json={"kind": "photo", "photos": ["/f/aaaaaa1/p.jpg"], "at": at})
+        pid = r.get_json()["post"]["id"]
+        q = [c for c in self.ig.calls if "qstash.upstash.io" in c[1]]
+        self.assertEqual(len(q), 1)
+        self.assertIn(f"/v2/publish/https://replyinbox.in/hooks/publish/{pid}?sig={scheduler.hook_sig(pid)}", q[0][1])
 
     def test_copy_automation_to_other_account(self):
         """⋮ Copy to another account saves it there and keeps you on the account you're on."""

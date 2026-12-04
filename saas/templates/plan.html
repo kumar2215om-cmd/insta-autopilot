@@ -66,6 +66,7 @@
 <script>
 let data = null, tab = "draft", editing = null;
 const canEdit = {{ "false" if role == "viewer" else "true" }};
+const SCHED = {{ "true" if nav|selectattr(0, "equalto", "schedule")|list else "false" }};
 const dayName = (d) => new Date(d + "T00:00:00").toLocaleDateString(undefined, {weekday: "long", day: "numeric", month: "short"});
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const EMPTY = {draft: "No drafts waiting. Use “Draft my week” above.", approved: "Approve a draft and it shows here, ready to film.",
@@ -89,7 +90,7 @@ function card(d) {
   const acts = !canEdit ? "" : d.status === "draft"
     ? `<button class="btn sm" type="button" data-set="approved">Approve</button><button class="btn ghost sm" type="button" data-edit>Change</button><button class="btn ghost sm" type="button" data-reject>Reject</button>`
     : d.status === "approved"
-    ? `<button class="btn sm" type="button" data-set="posted">Mark posted</button><button class="btn ghost sm" type="button" data-edit>Change</button><button class="btn ghost sm" type="button" data-set="draft">Back to review</button>`
+    ? `${SCHED ? `<button class="btn sm" type="button" data-sched>📅 Schedule</button>` : ""}<button class="btn ${SCHED ? "ghost " : ""}sm" type="button" data-set="posted">Mark posted</button><button class="btn ghost sm" type="button" data-edit>Change</button><button class="btn ghost sm" type="button" data-set="draft">Back to review</button>`
     : `<button class="btn ghost sm" type="button" data-set="draft">Back to review</button><button class="btn danger sm" type="button" data-del>Delete</button>`;
   return `<div class="card draft" data-id="${esc(d.id)}" data-status="${esc(d.status)}">
     <div class="dtop"><span class="fmt">${esc(d.format)}</span>${st}${kw}${d.edited ? `<span class="muted small">edited</span>` : ""}</div>
@@ -130,6 +131,10 @@ document.addEventListener("click", async (e) => {
   if (!el) return;
   const id = el.dataset.id, d = data.drafts.find(x => x.id === id);
   if (e.target.closest("[data-copy]")) { try { await navigator.clipboard.writeText(d.caption); toast("Caption copied"); } catch (err) { prompt("Copy the caption", d.caption); } return; }
+  if (e.target.closest("[data-sched]")) {
+    try { sessionStorage.setItem("ri_schedule", JSON.stringify({caption: d.caption, keyword: d.keyword, format: d.format})); } catch (err) {}
+    location.href = "/app/schedule"; return;
+  }
   if (e.target.closest("[data-edit]")) { editing = id; draw(); return; }
   if (e.target.closest("[data-cancel]")) { editing = null; draw(); return; }
   if (e.target.closest("[data-reject]")) { const a = el.querySelector("[data-ask]"); a.hidden = false; a.querySelector("input").focus(); return; }

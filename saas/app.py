@@ -48,6 +48,7 @@ import push
 import engine
 import plans
 import store
+import scheduler
 
 
 def env(name, default=""):
@@ -172,13 +173,13 @@ def public_account(acc):
 SECTIONS = [
     ("home", "/app", "Home", True), ("automations", "/app/automations", "Auto DM", True),
     ("inbox", "/app/inbox", "AI Inbox", False), ("agents", "/app/agents", "AI agents", False), ("ai", "/app/ai", "Connect AI", True), ("activity", "/app/activity", "Activity", True),
-    ("sales", "/app/sales", "Sales", True), ("payments", "/app/payments", "Payments", False), ("shop", "/app/products", "Store", False), ("courses", "/app/courses", "Courses", False), ("plan", "/app/plan", "Content plan", False), ("youtube", "/app/youtube", "YouTube", False),
+    ("sales", "/app/sales", "Sales", True), ("payments", "/app/payments", "Payments", False), ("shop", "/app/products", "Store", False), ("courses", "/app/courses", "Courses", False), ("plan", "/app/plan", "Content plan", False), ("schedule", "/app/schedule", "Schedule posts", False), ("youtube", "/app/youtube", "YouTube", False),
     ("report", "/app/report", "Reel report", False), ("links", "/app/links", "Link in bio", False), ("files", "/app/files", "Files", False),
     ("contacts", "/app/leads", "Leads", False), ("giveaway", "/app/giveaway", "Giveaway", False), ("apps", "/app/apps", "Apps", True),
     ("billing", "/app/billing", "Plan & billing", True), ("refer", "/app/refer", "Refer & earn", True),
     ("settings", "/app/settings", "Settings", True),
 ]
-DEFAULT_APPS = {"agents": True, "payments": True, "shop": True, "courses": True, "plan": True, "youtube": True, "inbox": True, "report": True, "links": True, "files": True, "contacts": True, "giveaway": True}
+DEFAULT_APPS = {"agents": True, "payments": True, "shop": True, "courses": True, "plan": True, "schedule": True, "youtube": True, "inbox": True, "report": True, "links": True, "files": True, "contacts": True, "giveaway": True}
 
 
 def apps_of(acc):
@@ -204,7 +205,8 @@ def render_app(template, active, **extra):
     on = apps_of(acc)
     # every section the account could have, with whether it's on: the Apps page shows and hides them without a reload
     nav = [(key, href, label, bool(core or on.get(key))) for key, href, label, core in SECTIONS
-           if (key != "youtube" or youtube.available(acc)) and (key != "files" or files.available(acc))]
+           if (key != "youtube" or youtube.available(acc)) and (key != "files" or files.available(acc))
+           and (key != "schedule" or scheduler.available(acc))]
     return render_template(template, acc=public_account(acc), active=active, nav=nav, apps=on, role=current_role(),
                            linked=[a for a in linked_accounts() if a["id"] != acc["id"]], user=current_user(),
                            page_url=f"{request.host_url.rstrip('/')}/{acc.get('username', '')}", **extra)
@@ -317,7 +319,7 @@ def guard():
         if not current_account() and not ((request.path in ("/api/switch", "/api/invited-by") or request.path.startswith("/api/billing")) and current_user()):
             return jsonify(error="Please log in again."), 401
         # file uploads are multipart; a custom header still can't be sent cross-site without CORS
-        upload = (request.path in ("/api/files", "/api/shop/upload", "/api/courses/upload", "/api/guides/import") or request.path.startswith("/api/courses/video/")) \
+        upload = (request.path in ("/api/files", "/api/shop/upload", "/api/courses/upload", "/api/guides/import") or request.path.startswith(("/api/courses/video/", "/api/schedule/video/")) or request.path == "/api/schedule/photo") \
             and request.headers.get("X-Upload") == "1"
         if request.method in ("POST", "PUT", "DELETE") and not request.is_json and not upload:
             return jsonify(error="JSON required"), 415
@@ -1111,10 +1113,14 @@ def login():
     # Asking for the password again is only needed to add a different account; for the first one, someone already
     # logged in to Instagram just taps Allow (a forgotten password was a common place to give up).
     params = {"force_reauth": "true"} if users.accounts(user) or request.args.get("switch") else {}
+    # Posting permission is asked only from Schedule posts ("Allow posting"), so the normal login never asks for a
+    # permission Meta hasn't approved for everyone yet.
+    publish = bool(request.args.get("publish")) and scheduler.available(current_account())
+    session["want_publish"] = publish
     return redirect("https://www.instagram.com/oauth/authorize?" + urlencode({
         "enable_fb_login": 0, **params, "client_id": IG_APP_ID,
         "redirect_uri": base_url() + "/auth/callback", "response_type": "code",
-        "scope": SCOPES, "state": state}))
+        "scope": SCOPES + ("," + scheduler.SCOPE if publish else ""), "state": state}))
 
 
 def exchange_code(code):
@@ -1224,6 +1230,8 @@ def finish_connect(user, code):
     acc.update(asid=str(me.get("id", "")), username=me.get("username", ""), name=me.get("name", ""),
                pic=me.get("profile_picture_url", ""), followers=me.get("followers_count"),
                token=token, token_at=int(time.time()), invite=acc.get("invite") or user.get("invite", ""))
+    if session.pop("want_publish", False):
+        acc["can_publish"] = True
     funnel.note("reconnected" if existing else "connected", user)
     if not existing:  # a login's first Instagram account counts as a referral sign-up
         referrals.record_signup(user, pending_ref(user), acc.get("username", ""))
@@ -3428,6 +3436,174 @@ def plan_page():
     return render_app("plan.html", "plan")
 
 
+# ---------- scheduled posts (see scheduler.py) ----------
+
+def schedule_account():
+    acc = current_account()
+    return acc if scheduler.available(acc) else None
+
+
+def publish_auto_dm(acc, p):
+    """Called once a scheduled post is live: its Auto DM rule, on the new post."""
+    save_rule(acc, p["media_id"], scheduler.rule_for(p))
+    store.redis("DEL", store.account_key(acc["id"], "stats"))  # the new post shows in Auto DM right away
+
+
+@app.get("/app/schedule")
+def schedule_page():
+    if not schedule_account():
+        return redirect("/app")
+    return render_app("schedule.html", "schedule", qstash=bool(os.environ.get("QSTASH_TOKEN")))
+
+
+@app.get("/api/schedule")
+def api_schedule():
+    acc = schedule_account()
+    if not acc:
+        return jsonify(error="Not available."), 403
+    scheduler.set_base(base_url())
+    posts = scheduler.all_posts(acc["id"])
+    for p in posts:  # without QStash, opening the page also sends what's due
+        if p["status"] in ("scheduled", "publishing") and p["at"] <= time.time():
+            scheduler.run_one(acc, p["id"], publish_auto_dm)
+    posts = scheduler.all_posts(acc["id"])
+    return jsonify(posts=[scheduler.view(p) for p in posts], can_publish=scheduler.can_publish(acc),
+                   username=acc.get("username", ""), reel_max_mb=scheduler.REEL_MAX_MB)
+
+
+def _schedule_save(pid=None):
+    acc = schedule_account()
+    if not acc:
+        return jsonify(error="Not available."), 403
+    old = None
+    if pid:
+        old = scheduler.get(acc["id"], pid)
+        if not old:
+            return jsonify(error="Post not found."), 404
+        if old["status"] in ("publishing", "published"):
+            return jsonify(error="This post is already going out, so it can't be changed."), 409
+    scheduler.set_base(base_url())
+    try:
+        p = scheduler.build(acc, request.get_json(force=True) or {}, old)
+    except scheduler.PostError as e:
+        return jsonify(error=str(e)), 400
+    if old and old.get("video") and old["video"] != p.get("video"):
+        v = videos.get(old["video"])
+        if v and v.get("acc") == acc["id"]:
+            videos.delete(v)
+    scheduler.put(acc, p)
+    if p["at"] <= time.time():  # "Post now"
+        p = scheduler.run_one(acc, p["id"], publish_auto_dm) or p
+    return jsonify(post=scheduler.view(p))
+
+
+@app.post("/api/schedule")
+def api_schedule_add():
+    return _schedule_save()
+
+
+@app.put("/api/schedule/<pid>")
+def api_schedule_edit(pid):
+    return _schedule_save(pid)
+
+
+@app.delete("/api/schedule/<pid>")
+def api_schedule_delete(pid):
+    acc = schedule_account()
+    p = scheduler.get(acc["id"], pid) if acc else None
+    if not p:
+        return jsonify(error="Post not found."), 404
+    if p["status"] == "publishing":
+        return jsonify(error="This post is going out right now. Delete it from Instagram once it's live."), 409
+    scheduler.remove(acc, p)
+    return jsonify(ok=True)
+
+
+@app.post("/api/schedule/<pid>/retry")
+def api_schedule_retry(pid):
+    acc = schedule_account()
+    p = scheduler.get(acc["id"], pid) if acc else None
+    if not p:
+        return jsonify(error="Post not found."), 404
+    if p["status"] != "failed":
+        return jsonify(error="Only a post that didn't go out can be retried."), 409
+    scheduler.set_base(base_url())
+    scheduler.retry(acc, p)
+    p = scheduler.run_one(acc, pid, publish_auto_dm) or p
+    return jsonify(post=scheduler.view(p))
+
+
+@app.post("/api/schedule/photo")
+def api_schedule_photo():
+    """A photo for a scheduled post (the page turns it into a JPEG first: Instagram takes only JPEG)."""
+    acc = schedule_account()
+    if not acc:
+        return jsonify(error="Not available."), 403
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify(error="No photo chosen."), 400
+    name = f.filename.rsplit(".", 1)[0] + ".jpg"
+    try:
+        item = files.upload(acc, name, f.read(), "image/jpeg", listed=False)
+    except files.FileError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(url=files.link(item))
+
+
+@app.post("/api/schedule/video")
+def api_schedule_video_start():
+    acc = schedule_account()
+    if not acc:
+        return jsonify(error="Not available."), 403
+    d = request.get_json(force=True) or {}
+    try:
+        if int(d.get("size") or 0) > scheduler.REEL_MAX_MB * 1024 * 1024:
+            raise videos.VideoError(f"Reels can be up to {scheduler.REEL_MAX_MB} MB here. Export at 1080p and try again.")
+        if str(d.get("name", "")).rsplit(".", 1)[-1].lower() not in ("mp4", "mov", "m4v"):
+            raise videos.VideoError("Instagram takes MP4 or MOV videos for Reels.")
+        v = videos.start(acc, d.get("name"), d.get("size"))
+    except (videos.VideoError, ValueError) as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(id=v["id"], parts=v["parts"], chunk=videos.CHUNK, name=v["name"])
+
+
+@app.put("/api/schedule/video/<vid>/<int:n>")
+def api_schedule_video_chunk(vid, n):
+    acc = schedule_account()
+    if not acc:
+        return jsonify(error="Not available."), 403
+    try:
+        got = videos.put_chunk(acc, vid, n, request.get_data())
+    except videos.VideoError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(received=got)
+
+
+@app.post("/api/schedule/video/<vid>/done")
+def api_schedule_video_done(vid):
+    acc = schedule_account()
+    if not acc:
+        return jsonify(error="Not available."), 403
+    try:
+        v = videos.finish(acc, vid, count=False)  # Reels don't use the course-video storage allowance
+    except videos.VideoError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(id=v["id"], name=v["name"], size=v["size"])
+
+
+@app.post("/hooks/publish/<pid>")
+def hook_publish(pid):
+    """QStash calls this at a post's time (and again while a Reel uploads or processes)."""
+    if not scheduler.hook_ok(pid, request.args.get("sig")):
+        abort(403)
+    p = store.get_json(f"s:post:{pid}")
+    acc = store.load_account(p["acc"]) if p else None
+    if acc:
+        scheduler.set_base(base_url())
+        scheduler.run_one(acc, pid, publish_auto_dm)
+    return jsonify(ok=True)  # always 200: a post that needs another step books its own next call
+
+
 def drafts_view(acc):
     return {"drafts": content_drafts.list_drafts(acc), **content_drafts.summary(acc)}
 
@@ -4276,6 +4452,10 @@ def send_followups_safely():
     except Exception:
         pass  # never fail a webhook because of a follow-up
     try:
+        scheduler.run_due(store.load_account, publish_auto_dm, 2)  # scheduled posts, when QStash isn't set up
+    except Exception as e:
+        print(f"scheduled posts failed: {e}")
+    try:
         shop.reconcile_own(3)  # orders paid into creators' own Razorpay whose buyer closed the page early
     except Exception:
         pass
@@ -4341,6 +4521,10 @@ def cron_refresh_tokens():
     if not CRON_SECRET or request.headers.get("Authorization") != f"Bearer {CRON_SECRET}":
         abort(401)
     engine.send_due_followups(100)
+    try:
+        scheduler.run_due(store.load_account, publish_auto_dm, 20)
+    except Exception as e:
+        print(f"scheduled posts failed: {e}")
     try:
         shop.send_reminders()  # events and bookings happening in the next 24 hours
         shop.reconcile_own(200)

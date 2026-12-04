@@ -83,7 +83,7 @@ def put_chunk(acc, vid, n, data):
     return len(v["chunks"])
 
 
-def finish(acc, vid):
+def finish(acc, vid, count=True):
     v = get(vid)
     if not v or v["acc"] != acc["id"]:
         raise VideoError("Upload not found.")
@@ -92,7 +92,8 @@ def finish(acc, vid):
         raise VideoError(f"{len(missing)} pieces are missing. Upload again.")
     v["done"] = True
     store.set_json(f"s:video:{vid}", v)
-    store.count(acc["id"], "video_bytes", v["size"])
+    if count:
+        store.count(acc["id"], "video_bytes", v["size"])
     return v
 
 
