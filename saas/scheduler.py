@@ -390,7 +390,7 @@ def _step(acc, p, on_published):
             raise PostError("Instagram took too long to process it. Tap Retry.")
         return CHECK_EVERY
     if code != "PUBLISHED" and not p.get("media_id"):
-        p["media_id"] = str(ig.post("me/media_publish", {"creation_id": p["container"]})["id"])
+        p["media_id"] = str(ig.post("me/media_publish", form={"creation_id": p["container"]})["id"])
         save(p)  # saved right away: a crash after this must not post twice
     try:
         p["permalink"] = ig.get(p["media_id"], fields="permalink").get("permalink", "")
@@ -415,16 +415,16 @@ def _step(acc, p, on_published):
 def _create(ig, p):
     base = _base[0] or _env("PUBLIC_URL").rstrip("/")
     if p["kind"] == "photo":
-        c = ig.post("me/media", {"image_url": base + p["photos"][0]["url"], "caption": p["caption"]})
+        c = ig.post("me/media", form={"image_url": base + p["photos"][0]["url"], "caption": p["caption"]})
     elif p["kind"] == "carousel":
         kids = p.get("children") or []
         for ph in p["photos"][len(kids):]:
-            kids.append(str(ig.post("me/media", {"image_url": base + ph["url"], "is_carousel_item": True})["id"]))
+            kids.append(str(ig.post("me/media", form={"image_url": base + ph["url"], "is_carousel_item": True})["id"]))
             p["children"] = kids
             save(p)
-        c = ig.post("me/media", {"media_type": "CAROUSEL", "children": ",".join(kids), "caption": p["caption"]})
+        c = ig.post("me/media", form={"media_type": "CAROUSEL", "children": ",".join(kids), "caption": p["caption"]})
     else:
-        c = ig.post("me/media", {"media_type": "REELS", "upload_type": "resumable", "caption": p["caption"],
+        c = ig.post("me/media", form={"media_type": "REELS", "upload_type": "resumable", "caption": p["caption"],
                                   "share_to_feed": True})
         p["sent"] = 0
     p["container"] = str(c["id"])

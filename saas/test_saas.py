@@ -1810,7 +1810,7 @@ class SaasTest(unittest.TestCase):
         real_post = self.ig.post
 
         def refuse(url, **kw):
-            if url.endswith("/me/media") and (kw.get("json") or {}).get("media_type") == "CAROUSEL":
+            if url.endswith("/me/media") and (kw.get("data") or kw.get("json") or {}).get("media_type") == "CAROUSEL":
                 return Resp({"error": {"code": 100, "message": "Invalid parameter", "error_user_msg": "The aspect ratio is not supported."}}, 400)
             return real_post(url, **kw)
         with mock.patch.object(engine.requests, "post", refuse):
