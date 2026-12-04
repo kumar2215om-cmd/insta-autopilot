@@ -1,0 +1,384 @@
+{% extends "_base.html" %}
+{% block title %}Schedule posts{% endblock %}
+{% block heading %}Schedule posts{% endblock %}
+{% block head %}
+<style>
+  .kinds { display:flex; gap:8px; flex-wrap:wrap; }
+  .kinds button { border:1px solid var(--line); background:var(--card); border-radius:99px; padding:9px 16px; font:600 14px var(--text); color:var(--body); cursor:pointer; }
+  .kinds button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .compose { display:grid; gap:14px; }
+  .compose .lbl { display:block; margin-bottom:6px; }
+  .compose textarea, .compose input[type=text], .compose input[type=url], .compose input[type=datetime-local] { width:100%; }
+  .compose textarea { resize:vertical; }
+  .media { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .thumb { position:relative; width:92px; height:115px; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:var(--bg); }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .thumb button { position:absolute; top:4px; right:4px; width:24px; height:24px; border-radius:99px; border:0; background:rgba(0,0,0,.65); color:#fff; cursor:pointer; font-size:13px; line-height:1; }
+  .thumb .n { position:absolute; left:6px; bottom:5px; font:600 11px var(--mono); color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.7); }
+  .add { width:92px; height:115px; border-radius:12px; border:1.5px dashed var(--line); display:grid; place-items:center; text-align:center; cursor:pointer; color:var(--mute); font:600 13px var(--text); background:var(--card); }
+  .add:hover { border-color:var(--accent); color:var(--accent-ink); }
+  .vid { display:flex; gap:12px; align-items:center; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--bg); }
+  .vid video { width:72px; height:128px; object-fit:cover; border-radius:8px; background:#000; }
+  .bar { height:6px; border-radius:99px; background:var(--line2); overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; width:0; background:var(--accent); }
+  .cnt { font:500 12px var(--mono); color:var(--mute); text-align:right; margin-top:4px; }
+  .cnt.over { color:var(--bad); }
+  .when { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:10px; align-items:end; }
+  .blk { border:1px solid var(--line); border-radius:14px; padding:14px; display:grid; gap:12px; }
+  .blk .hd { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tg { width:46px; height:26px; border-radius:99px; border:0; background:var(--line); position:relative; cursor:pointer; flex:none; }
+  .tg span { position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:99px; background:#fff; transition:left .15s; }
+  .tg[aria-checked="true"] { background:var(--accent); }
+  .tg[aria-checked="true"] span { left:23px; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .warn { font-size:13px; color:var(--bad); margin:0; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .tabs button { border:1px solid var(--line); background:var(--card); border-radius:99px; padding:8px 14px; font:600 13px var(--text); color:var(--body); cursor:pointer; }
+  .tabs button[aria-selected="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .tabs .c { font:500 12px var(--mono); opacity:.7; margin-left:4px; }
+  .post { display:grid; grid-template-columns:64px minmax(0, 1fr) auto; gap:12px; align-items:center; padding:12px 0; border-top:1px solid var(--line2); }
+  .post:first-child { border-top:0; }
+  .post .pic { width:64px; height:80px; border-radius:10px; overflow:hidden; background:var(--bg); border:1px solid var(--line); display:grid; place-items:center; font-size:24px; }
+  .post .pic img { width:100%; height:100%; object-fit:cover; }
+  .post .cap { margin:2px 0 0; font-size:14px; color:var(--body); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .post .meta { display:flex; gap:8px; flex-wrap:wrap; align-items:center; font:500 12px var(--mono); color:var(--mute); }
+  .st { font:600 11px var(--mono); letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; border-radius:99px; background:var(--line2); color:var(--mute); }
+  .st.scheduled { background:var(--accent-soft); color:var(--accent-ink); }
+  .st.published { background:var(--ok-soft); color:var(--ok); }
+  .st.failed { background:var(--bad-soft); color:var(--bad); }
+  .post .err { font-size:13px; color:var(--bad); margin:4px 0 0; }
+  .post .acts { justify-content:flex-end; }
+  .allow { border:1.5px solid var(--accent); }
+  @media (max-width: 760px) {
+    .two, .when { grid-template-columns:1fr; }
+    .post { grid-template-columns:56px minmax(0, 1fr); }
+    .post .pic { width:56px; height:70px; }
+    .post .acts { grid-column:1 / -1; justify-content:flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) { .tg span { transition:none; } }
+</style>
+{% endblock %}
+{% block content %}
+<section class="card allow" id="allow" hidden style="display:grid; gap:10px">
+  <h2 style="margin:0">Allow ReplyInbox to post for you</h2>
+  <p class="muted small" style="margin:0">Instagram asks once. You log in with Instagram and tap Allow. ReplyInbox only posts what you schedule here, at the time you pick.</p>
+  <div><a class="btn" href="/login?publish=1">Allow posting</a></div>
+</section>
+
+<section class="card compose" id="compose">
+  <div class="acts" style="justify-content:space-between"><h2 style="margin:0" id="formTitle">New post</h2>
+    <button class="btn ghost sm" type="button" id="cancelEdit" hidden>Cancel edit</button></div>
+  <div class="kinds" role="group" aria-label="Post type">
+    <button type="button" data-kind="photo" aria-pressed="true">🖼️ Photo</button>
+    <button type="button" data-kind="carousel" aria-pressed="false">🎠 Carousel</button>
+    <button type="button" data-kind="reel" aria-pressed="false">🎬 Reel</button>
+  </div>
+
+  <div>
+    <span class="lbl" id="mediaLbl">Photo</span>
+    <div class="media" id="media"></div>
+    <input type="file" id="pickPhoto" accept="image/*" multiple hidden>
+    <input type="file" id="pickVideo" accept="video/mp4,video/quicktime,.mp4,.mov" hidden>
+    <p class="muted small" id="mediaHint" style="margin:8px 0 0"></p>
+    <p class="warn" id="mediaWarn" hidden></p>
+  </div>
+
+  <div>
+    <label class="lbl" for="caption">Caption</label>
+    <textarea id="caption" rows="6" maxlength="2200" placeholder="Hook line, value, and the CTA: Comment GUIDE and I'll DM you the link 👇"></textarea>
+    <div class="cnt" id="capCnt">0 / 2200</div>
+  </div>
+
+  <div class="when">
+    <div><label class="lbl" for="at">Post on</label><input id="at" type="datetime-local"></div>
+    <p class="muted small" style="margin:0 0 10px" id="tz"></p>
+  </div>
+
+  <div class="blk">
+    <div class="hd"><div><b>Auto DM on this post</b><div class="muted small">When someone comments, they get your link in DMs. Starts the moment the post is live.</div></div>
+      <button class="tg" type="button" role="switch" aria-checked="true" id="dmOn" aria-label="Auto DM on this post"><span></span></button></div>
+    <div id="dmBox" style="display:grid; gap:12px">
+      <div><label class="lbl" for="kw">Comment keywords <span class="muted">(comma separated; empty = any comment)</span></label>
+        <input id="kw" type="text" maxlength="300" placeholder="GUIDE, LINK"></div>
+      <div><label class="lbl" for="reply">Public reply to the comment</label>
+        <input id="reply" type="text" maxlength="1000" placeholder="Check your DMs 📩"></div>
+      <div><label class="lbl" for="dm">DM</label>
+        <textarea id="dm" rows="3" maxlength="1000" placeholder="Yeh raha tumhara guide 👇"></textarea></div>
+      <div class="two">
+        <div><label class="lbl" for="btnText">Button text</label><input id="btnText" type="text" maxlength="20" placeholder="Get the guide"></div>
+        <div><label class="lbl" for="btnUrl">Button link</label><input id="btnUrl" type="url" maxlength="500" placeholder="https://"></div>
+      </div>
+      <label class="small" style="display:flex; gap:8px; align-items:center"><input type="checkbox" id="follow"> Ask them to follow first</label>
+    </div>
+  </div>
+
+  <div class="acts">
+    <button class="btn" type="button" id="saveBtn">Schedule</button>
+    <button class="btn ghost" type="button" id="nowBtn">Post now</button>
+    <span class="small" id="formMsg" role="status"></span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="tabs" role="tablist" aria-label="Posts">
+    <button type="button" role="tab" data-tab="upcoming" aria-selected="true">Upcoming<span class="c" id="cUp"></span></button>
+    <button type="button" role="tab" data-tab="published" aria-selected="false">Posted<span class="c" id="cPub"></span></button>
+    <button type="button" role="tab" data-tab="failed" aria-selected="false">Didn't go out<span class="c" id="cFail"></span></button>
+  </div>
+  <div id="list" role="tabpanel"><div class="empty">Loading…</div></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+const canEdit = {{ "false" if role == "viewer" else "true" }};
+let data = {posts: []}, tab = "upcoming", kind = "photo", photos = [], video = null, editing = null, busy = false, poll = null;
+const MAX_SIDE = 1440, MAX_BYTES = 3.8 * 1024 * 1024;
+
+const pad = (n) => String(n).padStart(2, "0");
+const localInput = (ts) => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const when = (ts) => new Date(ts * 1000).toLocaleString(undefined, {weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
+const tags = (s) => (s.match(/(^|[^\w])#\w/g) || []).length;
+
+function setKind(k) {
+  kind = k;
+  document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === k));
+  if (k === "photo") photos = photos.slice(0, 1);
+  drawMedia();
+}
+function drawMedia() {
+  const m = $("media"), warn = $("mediaWarn");
+  warn.hidden = true;
+  if (kind === "reel") {
+    $("mediaLbl").textContent = "Reel video";
+    $("mediaHint").textContent = `MP4 or MOV, 9:16, 3 seconds to 15 minutes, up to ${data.reel_max_mb || 300} MB.`;
+    m.innerHTML = video
+      ? `<div class="vid">${video.local ? `<video src="${video.local}" muted playsinline preload="metadata"></video>` : `<span style="font-size:28px">🎬</span>`}
+          <div style="min-width:0"><b class="small">${esc(video.name)}</b><div class="muted small">${video.size ? (video.size / 1048576).toFixed(1) + " MB" : ""} ${video.pct != null && video.pct < 100 ? "· uploading " + video.pct + "%" : ""}</div>
+          ${video.pct != null && video.pct < 100 ? `<div class="bar"><i style="width:${video.pct}%"></i></div>` : ""}
+          <button class="btn ghost sm" type="button" data-rmvideo style="margin-top:8px">Change video</button></div></div>`
+      : `<label class="add" for="pickVideo" tabindex="0">＋<br>Add video</label>`;
+    return;
+  }
+  const max = kind === "photo" ? 1 : 10;
+  $("mediaLbl").textContent = kind === "photo" ? "Photo" : `Photos (${photos.length}/10)`;
+  $("mediaHint").textContent = kind === "photo" ? "Portrait 4:5 looks best. We turn it into a JPEG for Instagram."
+    : "2 to 10 photos, in order. Instagram crops all of them to the first photo's shape.";
+  m.innerHTML = photos.map((p, i) => `<div class="thumb">${p.url || p.local ? `<img src="${esc(p.local || p.url)}" alt="Photo ${i + 1}">` : ""}
+      ${p.uploading ? `<span class="n">uploading…</span>` : `<span class="n">${kind === "carousel" ? i + 1 : ""}</span>`}
+      <button type="button" data-rmphoto="${i}" aria-label="Remove photo ${i + 1}">✕</button></div>`).join("")
+    + (photos.length < max ? `<label class="add" for="pickPhoto" tabindex="0">＋<br>Add photo${max > 1 ? "s" : ""}</label>` : "");
+  const odd = photos.find(p => p.ratio && (p.ratio < 0.8 - 0.01 || p.ratio > 1.91 + 0.01));
+  if (odd) { warn.hidden = false; warn.textContent = "Instagram feed photos must be between 4:5 (portrait) and 1.91:1 (landscape). Crop this photo or Instagram will refuse it."; }
+}
+
+async function toJpeg(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / bmp.width);
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  for (const q of [0.92, 0.85, 0.75, 0.6]) {
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", q));
+    if (blob.size <= MAX_BYTES) return {blob, ratio: bmp.width / bmp.height};
+  }
+  throw new Error("This photo is too big. Try a smaller one.");
+}
+$("pickPhoto").onchange = async (e) => {
+  const max = kind === "photo" ? 1 : 10;
+  const list = [...e.target.files].slice(0, max - photos.length);
+  e.target.value = "";
+  for (const file of list) {
+    const p = {local: URL.createObjectURL(file), uploading: true};
+    photos.push(p); drawMedia();
+    try {
+      const {blob, ratio} = await toJpeg(file);
+      p.ratio = ratio;
+      const form = new FormData(); form.append("file", blob, (file.name.replace(/\.[^.]+$/, "") || "photo") + ".jpg");
+      const r = await fetch("/api/schedule/photo", {method: "POST", headers: {"X-Upload": "1"}, body: form});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Upload failed");
+      p.url = d.url; p.uploading = false;
+    } catch (err) { photos.splice(photos.indexOf(p), 1); toast(err.message); }
+    drawMedia();
+  }
+};
+$("pickVideo").onchange = async (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  video = {name: file.name, size: file.size, local: URL.createObjectURL(file), pct: 0};
+  drawMedia();
+  try {
+    const v = await api("/api/schedule/video", {method: "POST", body: JSON.stringify({name: file.name, size: file.size})});
+    for (let n = 0; n < v.parts; n++) {
+      let ok = false;
+      for (let tries = 0; tries < 3 && !ok; tries++) {
+        const r = await fetch(`/api/schedule/video/${v.id}/${n}`, {method: "PUT", headers: {"X-Upload": "1", "Content-Type": "application/octet-stream"},
+                                                                  body: file.slice(n * v.chunk, (n + 1) * v.chunk)}).catch(() => null);
+        ok = r && r.ok;
+        if (r && !r.ok && r.status !== 500) { const d = await r.json().catch(() => ({})); throw new Error(d.error || "Upload failed"); }
+      }
+      if (!ok) throw new Error("Upload stopped. Check your internet and add the video again.");
+      video.pct = Math.round(100 * (n + 1) / v.parts); drawMedia();
+    }
+    await api(`/api/schedule/video/${v.id}/done`, {method: "POST", body: "{}"});
+    video.id = v.id; video.pct = 100; drawMedia();
+  } catch (err) { video = null; drawMedia(); toast(err.message); }
+};
+$("media").addEventListener("click", (e) => {
+  const rp = e.target.closest("[data-rmphoto]");
+  if (rp) { photos.splice(+rp.dataset.rmphoto, 1); drawMedia(); return; }
+  if (e.target.closest("[data-rmvideo]")) { video = null; drawMedia(); $("pickVideo").click(); }
+});
+$("media").addEventListener("keydown", (e) => { const a = e.target.closest(".add"); if (a && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); a.click(); } });
+document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => setKind(b.dataset.kind));
+
+function capCount() {
+  const v = $("caption").value, n = v.length, h = tags(v), c = $("capCnt");
+  c.textContent = `${n} / 2200${h ? ` · ${h} hashtag${h === 1 ? "" : "s"}` : ""}`;
+  c.classList.toggle("over", n > 2200 || h > 30);
+}
+$("caption").oninput = capCount;
+$("dmOn").onclick = () => { const on = $("dmOn").getAttribute("aria-checked") !== "true"; $("dmOn").setAttribute("aria-checked", on); $("dmBox").hidden = !on; };
+
+function body(now) {
+  return {kind, caption: $("caption").value, at: $("at").value ? Math.round(new Date($("at").value).getTime() / 1000) : 0, now: !!now,
+          photos: photos.map(p => p.url).filter(Boolean), video: video && video.id,
+          auto_dm: {on: $("dmOn").getAttribute("aria-checked") === "true", keywords: $("kw").value.split(",").map(s => s.trim()).filter(Boolean),
+                    comment_reply: $("reply").value, dm: $("dm").value, dm_button_text: $("btnText").value, dm_button_url: $("btnUrl").value,
+                    require_follow: $("follow").checked}};
+}
+function check(now) {
+  if (photos.some(p => p.uploading) || (video && video.pct < 100)) return "Wait for the upload to finish.";
+  if (kind === "reel" && !(video && video.id)) return "Add the Reel video.";
+  if (kind === "photo" && photos.length !== 1) return "Add a photo.";
+  if (kind === "carousel" && photos.length < 2) return "A carousel needs at least 2 photos.";
+  if (!now) {
+    if (!$("at").value) return "Pick the date and time to post.";
+    if (new Date($("at").value).getTime() < Date.now() + 60000) return "Pick a time at least a minute from now, or tap Post now.";
+  }
+  if ($("dmOn").getAttribute("aria-checked") === "true" && !$("dm").value.trim()) return "Write the Auto DM, or turn Auto DM off.";
+  return "";
+}
+async function submit(now) {
+  if (busy) return;
+  const msg = $("formMsg"), problem = check(now);
+  msg.className = "small err"; msg.textContent = problem;
+  if (problem) return;
+  if (now && !confirm("Post this to Instagram right now?")) return;
+  busy = true; $("saveBtn").disabled = $("nowBtn").disabled = true;
+  msg.className = "small muted"; msg.textContent = now ? "Posting to Instagram…" : "Saving…";
+  try {
+    const d = await api(editing ? `/api/schedule/${editing}` : "/api/schedule", {method: editing ? "PUT" : "POST", body: JSON.stringify(body(now))});
+    const p = d.post;
+    msg.className = "small " + (p.status === "failed" ? "err" : "ok");
+    msg.textContent = p.status === "published" ? "Posted ✓" : p.status === "failed" ? p.error : p.status === "publishing" ? "Going out now… it shows below." : `Scheduled for ${when(p.at)} ✓`;
+    resetForm(true);
+    tab = p.status === "published" ? "published" : p.status === "failed" ? "failed" : "upcoming";
+    await load();
+  } catch (err) { msg.className = "small err"; msg.textContent = err.message; }
+  busy = false; $("saveBtn").disabled = $("nowBtn").disabled = !canEdit || !data.can_publish;
+}
+$("saveBtn").onclick = () => submit(false);
+$("nowBtn").onclick = () => submit(true);
+
+function resetForm(keepMsg) {
+  editing = null; photos = []; video = null;
+  $("caption").value = ""; $("kw").value = ""; $("reply").value = ""; $("dm").value = ""; $("btnText").value = ""; $("btnUrl").value = ""; $("follow").checked = false;
+  $("dmOn").setAttribute("aria-checked", "true"); $("dmBox").hidden = false;
+  const t = new Date(Date.now() + 3600e3); t.setMinutes(0, 0, 0); $("at").value = localInput(t / 1000);
+  $("formTitle").textContent = "New post"; $("saveBtn").textContent = "Schedule"; $("cancelEdit").hidden = true;
+  if (!keepMsg) $("formMsg").textContent = "";
+  setKind("photo"); capCount();
+}
+$("cancelEdit").onclick = () => resetForm();
+function edit(p) {
+  editing = p.id; kind = p.kind;
+  photos = (p.photos || []).map(url => ({url}));
+  video = p.video ? {id: p.video.id, name: p.video.name, size: p.video.size, pct: 100} : null;
+  $("caption").value = p.caption || ""; $("at").value = localInput(p.at);
+  const a = p.auto_dm;
+  $("dmOn").setAttribute("aria-checked", !!a); $("dmBox").hidden = !a;
+  $("kw").value = a ? a.keywords.join(", ") : ""; $("reply").value = a ? a.comment_reply : ""; $("dm").value = a ? a.dm : "";
+  $("btnText").value = a ? a.dm_button_text : ""; $("btnUrl").value = a ? a.dm_button_url : ""; $("follow").checked = !!(a && a.require_follow);
+  $("formTitle").textContent = "Edit scheduled post"; $("saveBtn").textContent = "Save changes"; $("cancelEdit").hidden = false; $("formMsg").textContent = "";
+  setKind(p.kind); capCount();
+  $("compose").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+}
+
+function row(p) {
+  const pic = p.photos.length ? `<img src="${esc(p.photos[0])}" alt="" loading="lazy">` : p.kind === "reel" ? "🎬" : "🖼️";
+  const kindName = {photo: "Photo", carousel: `Carousel · ${p.photos.length}`, reel: "Reel"}[p.kind];
+  const st = p.status === "publishing" ? (p.progress || "Posting…") : {scheduled: "Scheduled", published: "Posted", failed: "Didn't go out"}[p.status];
+  let acts = "";
+  if (canEdit && p.status === "scheduled") acts = `<button class="btn ghost sm" type="button" data-edit>Edit</button><button class="btn ghost sm" type="button" data-now>Post now</button><button class="btn danger sm" type="button" data-del>Delete</button>`;
+  if (canEdit && p.status === "failed") acts = `<button class="btn sm" type="button" data-retry>Retry</button><button class="btn danger sm" type="button" data-del>Delete</button>`;
+  if (p.status === "published") acts = (p.permalink ? `<a class="btn ghost sm" href="${esc(p.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a>` : "")
+    + (p.auto_dm && p.media_id ? `<a class="btn ghost sm" href="/app/automations">Auto DM ✓</a>` : "");
+  return `<div class="post" data-id="${esc(p.id)}"><div class="pic">${pic}</div>
+    <div style="min-width:0"><div class="meta"><span class="st ${esc(p.status)}">${esc(st)}</span><span>${esc(kindName)}</span>
+      <span>${esc(when(p.status === "published" && p.published_at ? p.published_at : p.at))}</span>${p.auto_dm ? `<span title="Auto DM keywords">💬 ${esc(p.auto_dm.keywords.join(", ") || "any comment")}</span>` : ""}</div>
+      <p class="cap">${esc(p.caption || "(no caption)")}</p>${p.error ? `<p class="err">${esc(p.error)}</p>` : ""}</div>
+    <div class="acts">${acts}</div></div>`;
+}
+const EMPTY = {upcoming: "Nothing scheduled yet. Make your first post above.", published: "Posts you schedule show here once they're live.", failed: "Nothing failed. 🎉"};
+const GROUP = {upcoming: (p) => p.status === "scheduled" || p.status === "publishing", published: (p) => p.status === "published", failed: (p) => p.status === "failed"};
+function draw() {
+  const ps = data.posts;
+  $("cUp").textContent = ps.filter(GROUP.upcoming).length || "";
+  $("cPub").textContent = ps.filter(GROUP.published).length || "";
+  $("cFail").textContent = ps.filter(GROUP.failed).length || "";
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  let items = ps.filter(GROUP[tab]);
+  if (tab !== "upcoming") items = items.slice().reverse();
+  $("list").innerHTML = items.map(row).join("") || `<div class="empty">${EMPTY[tab]}</div>`;
+  $("allow").hidden = data.can_publish;
+  $("saveBtn").disabled = $("nowBtn").disabled = !canEdit || !data.can_publish || busy;
+  clearTimeout(poll);
+  if (ps.some(p => p.status === "publishing" || (p.status === "scheduled" && p.at * 1000 < Date.now() + 120e3))) poll = setTimeout(load, 15000);
+}
+async function load() {
+  try { data = await api("/api/schedule"); draw(); } catch (err) { toast(err.message); }
+}
+document.querySelector(".tabs").addEventListener("click", (e) => { const t = e.target.closest("[data-tab]"); if (t) { tab = t.dataset.tab; draw(); } });
+$("list").addEventListener("click", async (e) => {
+  const el = e.target.closest(".post"); if (!el) return;
+  const p = data.posts.find(x => x.id === el.dataset.id);
+  if (e.target.closest("[data-edit]")) return edit(p);
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    if (!del.dataset.sure) { del.dataset.sure = "1"; del.textContent = "Sure?"; return; }
+    try { await api(`/api/schedule/${p.id}`, {method: "DELETE", body: "{}"}); toast("Deleted"); if (editing === p.id) resetForm(); await load(); } catch (err) { toast(err.message); }
+    return;
+  }
+  const b = e.target.closest("[data-now], [data-retry]");
+  if (!b) return;
+  if (b.dataset.now !== undefined && !confirm("Post this to Instagram right now?")) return;
+  b.disabled = true; b.textContent = "Posting…";
+  try {
+    const d = b.dataset.retry !== undefined
+      ? await api(`/api/schedule/${p.id}/retry`, {method: "POST", body: "{}"})
+      : await api(`/api/schedule/${p.id}`, {method: "PUT", body: JSON.stringify({kind: p.kind, caption: p.caption, photos: p.photos, video: p.video && p.video.id, auto_dm: p.auto_dm ? {on: true, ...p.auto_dm} : null, now: true})});
+    toast(d.post.status === "published" ? "Posted ✓" : d.post.status === "failed" ? d.post.error : "Going out now…");
+  } catch (err) { toast(err.message); }
+  await load();
+});
+
+(async () => {
+  loadBanners();
+  $("tz").textContent = "Your time (" + Intl.DateTimeFormat().resolvedOptions().timeZone + ")";
+  resetForm();
+  // from Content plan → "Schedule": caption and keyword come along
+  try {
+    const carry = JSON.parse(sessionStorage.getItem("ri_schedule") || "null");
+    if (carry) {
+      sessionStorage.removeItem("ri_schedule");
+      $("caption").value = carry.caption || ""; if (carry.keyword) $("kw").value = carry.keyword;
+      if (carry.format === "reel" || carry.format === "carousel") setKind(carry.format);
+      capCount();
+    }
+  } catch (err) {}
+  await load();
+})();
+</script>
+{% endblock %}
