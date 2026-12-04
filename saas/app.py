@@ -215,6 +215,7 @@ def render_app(template, active, **extra):
            and (key != "schedule" or scheduler.available(acc)) and (key != "report" or not engine.is_facebook(acc))]
     return render_template(template, acc=public_account(acc), active=active, nav=nav, apps=on, role=current_role(),
                            linked=[a for a in linked_accounts() if a["id"] != acc["id"]], user=current_user(),
+                           fb_ready=fb_available(current_user()),
                            page_url=f"{request.host_url.rstrip('/')}/{acc.get('username', '')}", **extra)
 
 
@@ -1425,7 +1426,7 @@ def avatar(ig_id):
 
 def linked_accounts():
     """The signed-in user's Instagram accounts (for the account switcher)."""
-    return [{"id": a["id"], "username": a.get("username", ""), "pic": avatar_url(a)}
+    return [{"id": a["id"], "username": a.get("username", ""), "pic": avatar_url(a), "platform": a.get("platform") or "instagram"}
             for a in users.accounts(current_user())] if current_user() else []
 
 

@@ -1881,7 +1881,12 @@ class SaasTest(unittest.TestCase):
         env = mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "om@example.com", "SCHEDULE_ACCOUNTS": "all"})
         env.start()
         self.addCleanup(env.stop)
-        self.assertIn(b"Connect a Facebook Page", self.c.get("/connect").data)
+        self.assertIn(b"Connect a Facebook Page", self.c.get("/connect").data)  # once an Instagram account is connected
+        self.assertIn(b'href="/login/facebook"', self.c.get("/app").data)  # and in the account switcher
+        fresh = saas.app.test_client()  # first-time sign-up: Instagram only, no Facebook choice
+        self.signin(fresh, "new@example.com")
+        with mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "all"}):
+            self.assertNotIn(b"Connect a Facebook Page", fresh.get("/connect").data)
         r = self.c.get("/login/facebook")
         q = parse_qs(urlparse(r.location).query)
         self.assertTrue(r.location.startswith("https://www.facebook.com/"))

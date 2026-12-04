@@ -131,7 +131,7 @@
       <a class="btn wide" href="/login">{{ "Try again: Connect Instagram" if tried else "Connect Instagram" }}</a>
       {% if not accounts %}<p class="fine muted" style="margin-top:10px"><a href="/connect?pre=unsure">Not sure it's a Creator or Business account?</a></p>{% endif %}
       {% endif %}
-      {% if fb_ready %}<a class="btn ghost wide fbbtn" href="/login/facebook"><span aria-hidden="true">f</span> Connect a Facebook Page</a>
+      {% if fb_ready and accounts %}<a class="btn ghost wide fbbtn" href="/login/facebook"><span aria-hidden="true">f</span> Connect a Facebook Page</a>
       <p class="fine muted" style="margin-top:6px">Comment on your Page's posts → Messenger DM with your link. Pages only: Facebook doesn't allow this on personal profiles.</p>{% endif %}
     {% endif %}
     {% if show_invite %}
