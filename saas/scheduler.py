@@ -354,8 +354,8 @@ def _readable(e):
         msg = t
     if '"code":190' in t.replace(" ", ""):
         return "Instagram logged you out. Log in with Instagram again, then tap Retry."
-    if "permission" in msg.lower() or '"code":10,' in t.replace(" ", ""):
-        return "ReplyInbox isn't allowed to post yet. Tap Allow posting, then Retry."
+    if "permission" in msg.lower() or '"code":10,' in t.replace(" ", ""):  # keep Instagram's words: they say which permission or role is missing
+        return f"Instagram didn't allow posting. Instagram said: {msg}"[:300]
     return f"Instagram said: {msg}"[:300]
 
 
