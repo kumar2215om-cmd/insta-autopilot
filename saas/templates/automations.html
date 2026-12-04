@@ -132,9 +132,24 @@
   .cmt.rep { padding-left:28px; }
   @media (max-width: 900px) {
     .thead { display:none; }
-    .arow { grid-template-columns:minmax(0, 1fr) auto 44px; }
-    .arow .num, .arow .fcol { display:none; }
-    .stats { grid-template-columns:1fr; }
+    /* phone: name on top, then its numbers in labelled boxes */
+    .arow { grid-template-columns:repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr) 32px; column-gap:6px; row-gap:10px; padding:12px; }
+    .arow .who2 { grid-column:1 / 5; }
+    .arow .dots { grid-column:5; grid-row:1; align-self:start; width:32px; }
+    .arow .num { grid-column:auto; grid-row:2; background:var(--bg); border:1px solid var(--line2); border-radius:10px; padding:6px 4px; font-size:14px; min-width:0; }
+    .arow .num::before { content:attr(data-l); display:block; font:500 9.5px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .arow .num .fire { border:0; padding:0; }
+    .arow .num .numbtn { padding:0 4px; }
+    .arow .num .pill { padding:1px 6px; font-size:12px; white-space:nowrap; }
+    .stats { gap:8px; }
+    .stats .stat { padding:12px; }
+    .stats .stat svg { display:none; }
+    .stats .stat .k { font-size:9.5px; letter-spacing:.06em; }
+    .stats .stat .n { font-size:22px; margin-top:4px; }
+    .row > .tabs { min-width:0; flex:1 1 100%; }
+    .tabs { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 -16px; padding:0 16px; }
+    .tabs::-webkit-scrollbar { display:none; }
+    .tabs button { white-space:nowrap; flex:none; }
   }
   @media (max-width: 520px) { .grid3 { grid-template-columns:repeat(2, 1fr); } .two2 { grid-template-columns:1fr; } .stat svg { width:96px; } }
 </style>
@@ -315,10 +330,10 @@ function rowHtml(key) {
     <div class="who2" data-edit="${esc(key)}" role="button" tabindex="0" aria-label="Edit ${esc(title)}">${thumb}<div class="t"><b>${esc(title)}</b>
       <div class="chips"><span class="chip">${esc(t.label)}</span>${(r.keywords || []).slice(0, 4).map(k => `<span class="chip kw">${esc(k)}</span>`).join("")}
         ${r.auto ? `<span class="chip">✨ auto-setup</span>` : ""}${r.opening_dm_b ? `<span class="chip">A/B</span>` : ""}${(r.menu || []).length ? `<span class="chip">☰ menu</span>` : ""}${st.link_clicks ? `<span class="chip">🔗 ${fmt(st.link_clicks)} opened</span>` : ""}${st.revenue ? `<span class="chip" style="background:var(--ok-soft); border-color:transparent">💰 ₹${fmt(st.revenue)}</span>` : ""}</div></div></div>
-    <div class="num fcol"><span class="fire">🔥 ${fmt(st.follows || 0)}</span></div>
-    <div class="num"><button class="numbtn" type="button" data-ins="${esc(key)}" title="See insights" aria-label="${fmt(st.runs || 0)} runs, see insights">${fmt(st.runs || 0)}</button></div>
-    <div class="num">${fmt(st.clicks || 0)}</div>
-    <div class="num"><span class="pill ${cls}">${lbl}</span></div>
+    <div class="num fcol" data-l="Follows"><span class="fire">🔥 ${fmt(st.follows || 0)}</span></div>
+    <div class="num" data-l="Runs"><button class="numbtn" type="button" data-ins="${esc(key)}" title="See insights" aria-label="${fmt(st.runs || 0)} runs, see insights">${fmt(st.runs || 0)}</button></div>
+    <div class="num" data-l="Clicks">${fmt(st.clicks || 0)}</div>
+    <div class="num" data-l="Status"><span class="pill ${cls}">${lbl}</span></div>
     <button class="dots" type="button" data-menu="${esc(key)}" aria-label="More actions" aria-haspopup="true">⋮</button>
   </div>`;
 }
