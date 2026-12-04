@@ -3,6 +3,12 @@
 {% block heading %}Auto DM{% endblock %}
 {% block actions %}<button class="btn" type="button" id="create">＋ Create automation</button>{% endblock %}
 {% block head %}
+{% if embed %}<style>
+  /* inside the Schedule posts page: only the popup shows, over that page */
+  html, body { background:transparent !important; }
+  body { visibility:hidden; overflow:hidden; }
+  dialog#wiz, dialog#swDlg { visibility:visible; }
+</style>{% endif %}
 <style>
   .qpick { width:100%; margin-top:8px; font-size:13px; color:var(--accent-ink); background:var(--accent-soft); border-color:#DDD5FF; cursor:pointer; }
   .blk.refpromo { background:linear-gradient(135deg, var(--accent-soft), #FFF1EC); border-color:#DDD5FF; display:grid; gap:10px; }
@@ -253,7 +259,8 @@
 {% endblock %}
 {% block scripts %}
 <script>
-const LINKED = {{ (linked if role == "owner" and not acc.demo else [])|tojson }};  // the login's other Instagram accounts
+const LINKED = {{ (linked if role == "owner" and not acc.demo and not embed else [])|tojson }};  // the login's other Instagram accounts
+const EMBED = {{ "true" if embed else "false" }};  // opened from Schedule posts: the popup returns the Auto DM there instead of saving it
 const IS_FB = {{ "true" if acc.platform == "facebook" else "false" }};  // a Facebook Page: comments + Messenger only
 const ME = {username: "{{ acc.username }}", pic: "{{ acc.pic or '' }}", followGate: {{ "true" if acc.follow_gate else "false" }}, locksOn: {{ "true" if acc.locks_on else "false" }}};
 /* Link picker: fills a link box with the link page, the referral link, a product from the link page or an uploaded file */
@@ -447,8 +454,9 @@ const STEPS = {comment: ["trigger", "post", "when", "dms", "review"], dm: ["trig
 const TITLES = {comment: "When someone comments on your post or reel", dm: "When someone sends you a DM", story: "When someone replies to your story",
                 mention: "When someone mentions you in their story", live: "When someone comments on your Live"};
 
-function openWizard({key, duplicate, template, mediaId}) {
+function openWizard({key, duplicate, template, mediaId, rule}) {
   let r = {}, t = {trigger: "", target: "specific"}, start = 0;
+  if (rule) { r = JSON.parse(JSON.stringify(rule)); t = {trigger: "comment", target: "specific"}; start = 1; }
   if (key && rules.reels[key]) {
     r = JSON.parse(JSON.stringify(rules.reels[key])); t = triggerOf(key, r); start = 1;
     if (duplicate) { r.label = r.label ? r.label + " (copy)" : ""; delete r.auto; }
@@ -458,20 +466,21 @@ function openWizard({key, duplicate, template, mediaId}) {
   const replies = (r.comment_reply || "").split("\n").map(s => s.replace(/^@\{username\}\s*/, "").trim()).filter(Boolean);
   wiz = {origKey: duplicate ? null : (key || null), step: start, trigger: t.trigger, target: t.target || "specific",
          mediaId: mediaId || (/^\d+$/.test(key || "") && !duplicate ? key : ""),
-         match: (r.keywords || []).length || t.trigger === "dm" ? "keyword" : (key ? "any" : "keyword"),
+         match: (r.keywords || []).length || t.trigger === "dm" ? "keyword" : (key || rule ? "any" : "keyword"),
          r: {enabled: true, require_follow: true, replies_on: true, ...r,
              replies: replies.length ? replies.concat(DEF.replies).slice(0, 3) : [...DEF.replies],
-             opening_on: key || template ? !!(r.opening_dm || r.require_follow) : true,
+             opening_on: key || template || rule ? !!(r.opening_dm || r.require_follow) : true,
              opening_dm: r.opening_dm ?? DEF.opening_dm, button_text: r.button_text || DEF.button_text,
              follow_dm: r.follow_dm || DEF.follow_dm, followed_button_text: r.followed_button_text || DEF.followed_button_text,
              email_dm: r.email_dm || DEF.email_dm, phone_dm: r.phone_dm || DEF.phone_dm, dm: r.dm || DEF.dm,
              btn_on: !!r.dm_button_url, more: (r.dm_buttons_more || []).map(b => ({...b})), menu: (r.menu || []).map(m => ({...m})), track_links: r.track_links !== false, keywords: [...(r.keywords || [])], exclude: [...(r.exclude || [])],
-             once_per_person: key || template ? !!r.once_per_person : true, delay_min: +r.delay_min || 0}};
-  if (!key && !template) wiz.r.require_follow = true;
+             once_per_person: key || template || rule ? !!r.once_per_person : true, delay_min: +r.delay_min || 0}};
+  if (!key && !template && !rule) wiz.r.require_follow = true;
   if (!ME.followGate || IS_FB) wiz.r.require_follow = false;  // Free plan once plan locks are on; Facebook can't check follows
   drawWizard(); $("wiz").showModal();
 }
 $("wizClose").onclick = () => $("wiz").close();
+$("wiz").addEventListener("close", () => { if (EMBED) parent.postMessage({riAutoDmClosed: true}, location.origin); });
 $("wiz").addEventListener("click", (e) => { if (e.target === $("wiz")) $("wiz").close(); });
 
 function toggle(name, on) { return `<button class="tg" type="button" role="switch" aria-checked="${!!on}" data-tg="${name}" aria-label="${name}"><span></span></button>`; }
@@ -479,16 +488,17 @@ function acctHtml() {
   return `<div class="acct"><span class="ring">${ME.pic ? `<img src="${esc(ME.pic)}" alt="">` : `<span></span>`}</span><b>${esc(ME.username)}</b>`
     + (LINKED.length ? `<button class="swlink" type="button" data-wswitch>Switch account</button>` : "") + `</div>`;
 }
-function stepsFor() { return STEPS[wiz.trigger] || ["trigger"]; }
+function stepsFor() { return EMBED ? ["trigger", "when", "dms", "review"] : STEPS[wiz.trigger] || ["trigger"]; }
 
 function drawWizard() {
   const steps = stepsFor(), s = steps[wiz.step], R = wiz.r;
   $("wizTitle").textContent = s === "trigger" ? "Trigger Auto DM when someone…" : s === "review" ? "Review and launch" : TITLES[wiz.trigger];
   $("wizErr").textContent = "";
   $("wizStep").textContent = s === "trigger" ? "" : `Step ${wiz.step} of ${steps.length - 1}`;
-  $("wizBack").hidden = wiz.step === 0;
+  $("wizBack").hidden = wiz.step === 0 || (EMBED && wiz.step === 1);
   $("wizNext").hidden = s === "trigger";
-  $("wizNext").textContent = s === "review" ? (wiz.origKey ? "Save changes" : "Confirm & launch") : "Next";
+  $("wizNext").textContent = s === "review" ? (EMBED ? "Save Auto DM" : wiz.origKey ? "Save changes" : "Confirm & launch") : "Next";
+  if (EMBED) $("wizTitle").textContent = s === "review" ? "Review your Auto DM" : "Auto DM on this post";
   let h = "";
   if (s === "trigger") {
     h = [["comment", "💬", "Comments on your post or reel", "Reply publicly and DM them your link"],
@@ -605,7 +615,7 @@ function reviewHtml() {
         fill = (t) => esc((t || "").replace(/\{([^{}|]*)\|[^{}]*\}/g, "$1").replaceAll("{username}", who));
   let h = `<p style="margin:0; font-weight:600">Awesome! Let's review once before we launch.</p><div class="review">`;
   if (wiz.trigger === "comment") {
-    h += `<div class="note">💬 ${wiz.target === "specific" ? `Comments on <b>${esc(short(m?.caption, 40) || "this post")}</b>` : wiz.target === "next" ? "Comments on your <b>next post</b>" : "Comments on <b>any post</b>"}</div>
+    h += `<div class="note">💬 ${EMBED ? "Comments on <b>this post</b>, once it's live" : wiz.target === "specific" ? `Comments on <b>${esc(short(m?.caption, 40) || "this post")}</b>` : wiz.target === "next" ? "Comments on your <b>next post</b>" : "Comments on <b>any post</b>"}</div>
       <div class="cmt"><b>${who}</b> ${esc(wiz.match === "keyword" ? (R.keywords[0] || "KEYWORD") : "Interested!")}</div>`;
     if (R.replies_on !== false) h += `<div class="cmt rep"><b>${esc(ME.username)}</b> @${who} ${fill(R.replies[0])}</div><div class="note">Replies rotate: 1 of 3</div>`;
   } else if (wiz.trigger === "dm") h += `<div class="bub">${esc(R.keywords[0] || "KEYWORD")}</div>`;
@@ -623,6 +633,7 @@ function reviewHtml() {
   h += `<div class="bub me">${fill(R.dm)}${opts.length ? opts.map(m => `<span class="b">${esc(m.title)}</span>`).join("") : R.btn_on && R.dm_button_url ? [R.dm_button_text, ...R.more.map(b => b.text)].map(t => `<span class="b">${esc(t || "Open")}</span>`).join("") : ""}</div>`;
   if (opts.length) h += `<div class="note">They tap “${esc(opts[0].title)}” and get…</div><div class="bub me">${fill(opts[0].text || opts[0].title)}${opts[0].url ? `<span class="b">${esc(opts[0].button || "Open")}</span>` : ""}</div>`;
   if (R.followup_on) h += `<div class="note">🕒 ${+R.followup_hours || 3} hours later</div><div class="bub me">${fill(R.followup_dm)}${R.followup_url ? `<span class="b">${esc(R.followup_button || "Get it")}</span>` : ""}</div>`;
+  if (EMBED) return h + `</div><p class="hint" style="margin:0">Starts working the moment the post goes live.</p>`;
   return h + `</div><label><input type="checkbox" data-c="enabled" ${R.enabled !== false ? "checked" : ""}> <b>Turn on now</b></label>`;
 }
 
@@ -773,11 +784,12 @@ function bodyOf() {
     delay_min: ["comment", "live"].includes(wiz.trigger) ? +R.delay_min || 0 : 0,
     comments: wiz.trigger !== "dm", label: R.label || "", tags: R.tags || "", starts_at: R.starts_at || 0, ends_at: R.ends_at || 0, since: R.since || ""};
 }
-$("wizBack").onclick = () => { wiz.step = Math.max(0, wiz.step - 1); if (stepsFor()[wiz.step] === "trigger" && wiz.origKey) wiz.step = 1; drawWizard(); };
+$("wizBack").onclick = () => { wiz.step = Math.max(EMBED ? 1 : 0, wiz.step - 1); if (stepsFor()[wiz.step] === "trigger" && wiz.origKey) wiz.step = 1; drawWizard(); };
 $("wizNext").onclick = async () => {
   const steps = stepsFor(), s = steps[wiz.step], err = check(s);
   if (err) { $("wizErr").textContent = err; return; }
   if (s !== "review") { wiz.step++; return drawWizard(); }
+  if (EMBED) { parent.postMessage({riAutoDm: bodyOf()}, location.origin); return $("wiz").close(); }
   const key = targetKey();
   if (!key) { $("wizErr").textContent = "Add a keyword."; return; }
   if (key !== wiz.origKey && rules.reels[key] && !confirm("There's already an automation for this. Replace it?")) return;
@@ -1013,7 +1025,16 @@ $("cpDlg").addEventListener("click", (e) => {
   const k = e.target.closest("[data-cpkey]"); if (k) return copyTo(k.dataset.cpkey);
 });
 
-(async () => {
+if (EMBED) {
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !e.data || !("riOpen" in e.data)) return;
+    openWizard(e.data.riOpen ? {rule: e.data.riOpen} : {rule: {}});
+    if (!e.data.riOpen) Object.assign(wiz, {match: "keyword", r: {...wiz.r, opening_on: true, once_per_person: true, require_follow: ME.followGate && !IS_FB}});
+    drawWizard();
+  });
+  api("/api/ab").then(d => { ab = d; }).catch(() => {});
+  parent.postMessage({riReady: true}, location.origin);
+} else (async () => {
   loadBanners(); loadRetry(); loadSummary();
   await reload();
   try { ab = await api("/api/ab"); } catch (e) {}

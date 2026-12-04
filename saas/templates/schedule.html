@@ -27,9 +27,14 @@
   .blk { border:1px solid var(--line); border-radius:14px; padding:14px; display:grid; gap:12px; }
   .blk .hd { display:flex; justify-content:space-between; gap:12px; align-items:center; }
   .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .sub { border-top:1px solid var(--line2); padding-top:12px; display:grid; gap:8px; }
-  .sub .hd { display:flex; justify-content:space-between; gap:12px; align-items:center; }
-  .sub textarea, .sub input { width:100%; }
+  .dmacts { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .dmacts select { flex:1; min-width:180px; font-size:13px; }
+  .dmsum { display:grid; gap:8px; background:var(--bg); border-radius:12px; padding:12px; font-size:13.5px; }
+  .dmsum .bub { background:var(--card); border:1px solid var(--line); border-radius:14px 14px 14px 4px; padding:10px 12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .dmsum .bt { display:inline-block; margin:6px 6px 0 0; padding:4px 10px; border-radius:999px; background:var(--accent-soft); font-weight:600; font-size:12.5px; }
+  .dmsum .tags { display:flex; flex-wrap:wrap; gap:6px; }
+  .dmsum .tags span { padding:3px 9px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-size:12px; }
+  #wizFrame { position:fixed; inset:0; width:100%; height:100%; border:0; z-index:1000; background:transparent; color-scheme:normal; }
   [data-for][hidden] { display:none; }
   .tg { width:46px; height:26px; border-radius:99px; border:0; background:var(--line); position:relative; cursor:pointer; flex:none; }
   .tg span { position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:99px; background:#fff; transition:left .15s; }
@@ -99,35 +104,13 @@
     <p class="muted small" style="margin:0 0 10px" id="tz"></p>
   </div>
 
-  <div class="blk">
-    <div class="hd"><div><b>Auto DM on this post</b><div class="muted small">When someone comments, they get your link in DMs. Starts the moment the post is live.</div></div>
-      <button class="tg" type="button" role="switch" aria-checked="true" id="dmOn" aria-label="Auto DM on this post"><span></span></button></div>
-    <div id="dmBox" style="display:grid; gap:12px">
-      <div><label class="lbl" for="dmFrom">Start from</label>
-        <select id="dmFrom" style="width:100%"><option value="">Default messages</option></select>
-        <p class="muted small" style="margin:6px 0 0">Pick one of your automations to copy all its settings (menus, follow-ups, tags too).</p></div>
-      <div><label class="lbl" for="kw">Comment keywords <span class="muted">(comma separated; empty = any comment)</span></label>
-        <input id="kw" type="text" maxlength="300" placeholder="GUIDE, LINK"></div>
-      <div class="sub"><div class="hd"><b>Public reply to the comment</b><button class="tg" type="button" role="switch" data-sw="replies_on" aria-label="Public reply"><span></span></button></div>
-        <textarea id="reply" rows="3" maxlength="1000" data-for="replies_on" aria-label="Public replies"></textarea>
-        <p class="muted small" data-for="replies_on" style="margin:0">One reply per line; a different one is picked each time.</p></div>
-      <div class="sub"><div class="hd"><b>Opening DM with a button</b><button class="tg" type="button" role="switch" data-sw="opening_on" aria-label="Opening DM"><span></span></button></div>
-        <textarea id="opening" rows="2" maxlength="640" data-for="opening_on" aria-label="Opening DM"></textarea>
-        <input id="openBtn" type="text" maxlength="60" data-for="opening_on" aria-label="Opening button text">
-        <p class="muted small" data-for="opening_on" style="margin:0">They tap the button, then get your link. More people open it this way.</p></div>
-      <div class="sub" id="followSub"><div class="hd"><b>Ask them to follow first</b><button class="tg" type="button" role="switch" data-sw="require_follow" aria-label="Follow first"><span></span></button></div>
-        <textarea id="followDm" rows="2" maxlength="640" data-for="require_follow" aria-label="Follow message"></textarea></div>
-      <div class="sub"><div class="hd"><b>Ask for their email</b><button class="tg" type="button" role="switch" data-sw="ask_email" aria-label="Ask email"><span></span></button></div>
-        <textarea id="emailDm" rows="2" maxlength="640" data-for="ask_email" aria-label="Email message"></textarea></div>
-      <div class="sub"><div class="hd"><b>Ask for their WhatsApp number</b><button class="tg" type="button" role="switch" data-sw="ask_phone" aria-label="Ask WhatsApp"><span></span></button></div>
-        <textarea id="phoneDm" rows="2" maxlength="640" data-for="ask_phone" aria-label="WhatsApp message"></textarea></div>
-      <div><label class="lbl" for="dm">The DM with your link</label>
-        <textarea id="dm" rows="3" maxlength="1000"></textarea></div>
-      <div class="two">
-        <div><label class="lbl" for="btnText">Button text</label><input id="btnText" type="text" maxlength="60"></div>
-        <div><label class="lbl" for="btnUrl">Button link</label><input id="btnUrl" type="url" maxlength="500" placeholder="https://your-link.com"></div>
-      </div>
-      <div class="sub"><div class="hd"><b>Only once per person</b><button class="tg" type="button" role="switch" data-sw="once_per_person" aria-label="Only once per person"><span></span></button></div></div>
+  <div class="blk" id="dmCard">
+    <div class="hd"><div><b>Auto DM on this post</b><div class="muted small">When someone comments, they get your link in DMs. Starts the moment the post is live.</div></div></div>
+    <div id="dmSum"></div>
+    <div class="dmacts">
+      <button class="btn sm" type="button" id="dmEdit">＋ Set up Auto DM</button>
+      <select id="dmFrom" aria-label="Copy an automation"><option value="">or copy one of your automations…</option></select>
+      <button class="btn ghost sm" type="button" id="dmOff" hidden>Remove</button>
     </div>
   </div>
 
@@ -257,60 +240,62 @@ function capCount() {
   c.classList.toggle("over", n > 2200 || h > 30);
 }
 $("caption").oninput = capCount;
-const DEF = {
-  replies: ["Thanks! Check your DMs 📩", "Bhej diya! Inbox check karo 📥", "Done ✅ DM check karo"].join("\n"),
-  opening_dm: "Hey {username}! 👋 Comment karne ke liye thanks. Neeche button dabao, link bhejta hoon ✨", button_text: "Send me the link",
-  follow_dm: "Almost there! 👀 Profile pe jaake Follow karo, phir link milega 😊",
-  email_dm: "Ek last step ✉️ Apna email reply karo, turant bhej dunga.",
-  phone_dm: "Almost done 📱 Apna WhatsApp number reply karo, turant bhej dunga.",
-  dm: "Hi {username}! Yeh raha tumhara link 👇", dm_button_text: "Open link"};
-const SW_KEYS = ["replies_on", "opening_on", "require_follow", "ask_email", "ask_phone", "once_per_person"];
-let dmBase = {};  // everything from a copied automation (menus, follow-ups, tags…) that this form doesn't show
-const sw = (k) => document.querySelector(`[data-sw="${k}"]`);
-function setSw(k, on) { sw(k).setAttribute("aria-checked", !!on); document.querySelectorAll(`[data-for="${k}"]`).forEach(el => el.hidden = !on); }
-document.querySelectorAll("[data-sw]").forEach(b => b.onclick = () => setSw(b.dataset.sw, b.getAttribute("aria-checked") !== "true"));
-if (!can("follow_gate")) $("followSub").hidden = true;
-function fillDm(r) {
-  r = r || {};
-  dmBase = {...r};
-  $("kw").value = (r.keywords || []).join(", ");
-  $("reply").value = r.comment_reply || DEF.replies;
-  $("opening").value = r.opening_dm || DEF.opening_dm; $("openBtn").value = r.button_text || DEF.button_text;
-  $("followDm").value = r.follow_dm || DEF.follow_dm; $("emailDm").value = r.email_dm || DEF.email_dm; $("phoneDm").value = r.phone_dm || DEF.phone_dm;
-  $("dm").value = r.dm || DEF.dm; $("btnText").value = r.dm_button_text || DEF.dm_button_text; $("btnUrl").value = r.dm_button_url || "";
-  setSw("replies_on", r.replies_on !== false); setSw("opening_on", r.dm ? !!r.opening_dm : true);
-  setSw("require_follow", !!r.require_follow && can("follow_gate")); setSw("ask_email", !!r.ask_email); setSw("ask_phone", !!r.ask_phone);
-  setSw("once_per_person", !!r.once_per_person);
+/* Auto DM: the same popup as the Auto DM page (without picking a post), shown in a frame over this page */
+let autoDm = null;  // the post's Auto DM rule, or null for none
+const short = (t, n) => { t = (t || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+function drawDm() {
+  const r = autoDm;
+  $("dmEdit").textContent = r ? "✏️ Edit Auto DM" : "＋ Set up Auto DM";
+  $("dmOff").hidden = !r;
+  if (!r) { $("dmSum").innerHTML = `<p class="muted small" style="margin:0">No Auto DM yet. Set it up like on the Auto DM page: keywords, replies, buttons, menus, follow-ups.</p>`; return; }
+  const btns = (r.menu || []).length ? r.menu.map(m => m.title) : r.dm_button_url ? [r.dm_button_text || "Open", ...(r.dm_buttons_more || []).map(b => b.text || "Open")] : [];
+  const extras = [r.replies_on !== false && r.comment_reply ? "💬 Public reply" : "", r.opening_dm ? "👋 Opening DM" : "", r.require_follow ? "➕ Follow first" : "",
+                  r.ask_email ? "✉️ Asks email" : "", r.ask_phone ? "📱 Asks WhatsApp" : "", r.followup_on ? `🕒 Follow-up after ${+r.followup_hours || 3}h` : "",
+                  r.once_per_person ? "1️⃣ Once per person" : "", +r.delay_min ? `⏳ Waits ${r.delay_min} min` : ""].filter(Boolean);
+  $("dmSum").innerHTML = `<div class="dmsum"><div><b>Trigger:</b> ${(r.keywords || []).length ? "comments with " + r.keywords.map(k => `<b>${esc(k)}</b>`).join(", ") : "any comment"}</div>
+    <div class="bub">${esc(short(r.dm, 220))}${btns.length ? `<div>${btns.map(t => `<span class="bt">${esc(t)}</span>`).join("")}</div>` : ""}</div>
+    ${extras.length ? `<div class="tags">${extras.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}</div>`;
 }
-function readDm() {
-  const on = (k) => sw(k).getAttribute("aria-checked") === "true";
-  const out = {...dmBase, on: $("dmOn").getAttribute("aria-checked") === "true",
-    keywords: $("kw").value.split(",").map(x => x.trim()).filter(Boolean),
-    replies_on: on("replies_on"), comment_reply: $("reply").value,
-    opening_dm: on("opening_on") ? $("opening").value : "", button_text: on("opening_on") ? $("openBtn").value : "",
-    require_follow: on("require_follow"), follow_dm: $("followDm").value,
-    ask_email: on("ask_email"), email_dm: $("emailDm").value, ask_phone: on("ask_phone"), phone_dm: $("phoneDm").value,
-    once_per_person: on("once_per_person"), dm: $("dm").value,
-    dm_button_text: $("btnUrl").value.trim() ? $("btnText").value : "", dm_button_url: $("btnUrl").value.trim()};
-  delete out.enabled; delete out.since; delete out.auto; delete out.label;
-  return out;
+let frame = null, frameReady = null;
+function openDm(rule) {
+  if (!frame) {
+    frame = document.createElement("iframe");
+    frame.id = "wizFrame"; frame.title = "Auto DM"; frame.src = "/app/automations?embed=schedule";
+    frameReady = new Promise(ok => { frame._ok = ok; });
+    document.body.appendChild(frame);
+  }
+  frame.hidden = false;
+  frameReady.then(() => frame.contentWindow.postMessage({riOpen: rule || null}, location.origin));
 }
+addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow || !e.data) return;
+  if (e.data.riReady) frame._ok();
+  if (e.data.riAutoDm) { autoDm = e.data.riAutoDm; drawDm(); toast("Auto DM saved for this post ✓"); }
+  if (e.data.riAutoDmClosed) { frame.hidden = true; $("dmEdit").focus(); }
+});
+$("dmEdit").onclick = () => openDm(autoDm);
+$("dmOff").onclick = () => { autoDm = null; drawDm(); };
 let RULES = {};
 async function loadRules() {
   try {
     RULES = (await api("/api/rules")).reels || {};
     const opts = Object.entries(RULES).filter(([k, r]) => r.dm && !k.startsWith("story:"))
       .map(([k, r]) => `<option value="${esc(k)}">${esc((r.label || (r.keywords || []).join(", ") || "Automation").slice(0, 70))}</option>`);
-    $("dmFrom").innerHTML = `<option value="">Default messages</option>` + opts.join("");
-  } catch (err) {}
+    $("dmFrom").innerHTML = `<option value="">or copy one of your automations…</option>` + opts.join("");
+    $("dmFrom").hidden = !opts.length;
+  } catch (err) { $("dmFrom").hidden = true; }
 }
-$("dmFrom").onchange = () => { const k = $("dmFrom").value; fillDm(k ? RULES[k] : null); if (k) toast("Copied from your automation ✓"); };
-$("dmOn").onclick = () => { const on = $("dmOn").getAttribute("aria-checked") !== "true"; $("dmOn").setAttribute("aria-checked", on); $("dmBox").hidden = !on; };
+$("dmFrom").onchange = () => {
+  const k = $("dmFrom").value; $("dmFrom").value = "";
+  if (!k) return;
+  const r = {...RULES[k]}; delete r.enabled; delete r.since; delete r.auto; delete r.label; delete r.starts_at; delete r.ends_at;
+  openDm(r);  // check it, then Save
+};
 
 function body(now) {
   return {kind, caption: $("caption").value, at: $("at").value ? Math.round(new Date($("at").value).getTime() / 1000) : 0, now: !!now,
           photos: photos.map(p => p.url).filter(Boolean), video: video && video.id,
-          auto_dm: readDm()};
+          auto_dm: autoDm ? {...autoDm, on: true} : null};
 }
 function check(now) {
   if (photos.some(p => p.uploading) || (video && video.pct < 100)) return "Wait for the upload to finish.";
@@ -321,8 +306,6 @@ function check(now) {
     if (!$("at").value) return "Pick the date and time to post.";
     if (new Date($("at").value).getTime() < Date.now() + 60000) return "Pick a time at least a minute from now, or tap Post now.";
   }
-  if ($("dmOn").getAttribute("aria-checked") === "true" && !$("dm").value.trim()) return "Write the Auto DM, or turn Auto DM off.";
-  if ($("dmOn").getAttribute("aria-checked") === "true" && $("btnText").value.trim() && !$("btnUrl").value.trim()) return "Add the button link (or clear the button text).";
   return "";
 }
 async function submit(now) {
@@ -349,8 +332,7 @@ $("nowBtn").onclick = () => submit(true);
 
 function resetForm(keepMsg) {
   editing = null; photos = []; video = null;
-  $("caption").value = ""; fillDm(null); $("dmFrom").value = "";
-  $("dmOn").setAttribute("aria-checked", "true"); $("dmBox").hidden = false;
+  $("caption").value = ""; autoDm = null; drawDm();
   const t = new Date(Date.now() + 3600e3); t.setMinutes(0, 0, 0); $("at").value = localInput(t / 1000);
   $("formTitle").textContent = "New post"; $("saveBtn").textContent = "Schedule"; $("cancelEdit").hidden = true;
   if (!keepMsg) $("formMsg").textContent = "";
@@ -362,9 +344,7 @@ function edit(p) {
   photos = (p.photos || []).map(url => ({url}));
   video = p.video ? {id: p.video.id, name: p.video.name, size: p.video.size, pct: 100} : null;
   $("caption").value = p.caption || ""; $("at").value = localInput(p.at);
-  const a = p.auto_dm;
-  $("dmOn").setAttribute("aria-checked", !!a); $("dmBox").hidden = !a;
-  fillDm(a); $("dmFrom").value = "";
+  autoDm = p.auto_dm ? {...p.auto_dm} : null; delete (autoDm || {}).on; drawDm();
   $("formTitle").textContent = "Edit scheduled post"; $("saveBtn").textContent = "Save changes"; $("cancelEdit").hidden = false; $("formMsg").textContent = "";
   setKind(p.kind); capCount();
   $("compose").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});

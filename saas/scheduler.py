@@ -126,7 +126,7 @@ RULE_FIELDS = ("keywords", "comment_reply", "opening_dm", "opening_dm_b", "butto
                "followed_button_text", "dm", "dm_button_text", "dm_button_url", "dm_buttons_more", "replies_on", "exclude", "menu",
                "track_links", "once_per_person", "delay_min", "tags", "ask_email", "email_dm", "email_required", "ask_phone",
                "phone_dm", "phone_required", "followup_on", "followup_hours", "followup_dm", "followup_button", "followup_url",
-               "comments")
+               "comments", "label", "starts_at", "ends_at")
 
 
 def _clean_auto_dm(d):
@@ -464,4 +464,4 @@ def retry(acc, p):
 def rule_for(p):
     """The Auto DM rule (same shape the Auto DM editor sends) for a post that just went live."""
     rule = {k: v for k, v in p["auto_dm"].items() if k in RULE_FIELDS}
-    return {**rule, "enabled": True, "label": (p.get("caption") or "Scheduled post").split("\n")[0][:80]}
+    return {**rule, "enabled": True, "label": rule.get("label") or (p.get("caption") or "Scheduled post").split("\n")[0][:80]}
