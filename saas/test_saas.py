@@ -1823,31 +1823,33 @@ class SaasTest(unittest.TestCase):
         self.assertEqual(r.get_json()["post"]["status"], "published")
         self.assertEqual(self.c.get("/api/activity").status_code, 200)
 
-        # Reel: stored in pieces, sent to Instagram's upload server piece by piece, then waits for processing
+        # Reel: Instagram downloads it from a signed link that streams our stored pieces, then it waits for processing
         v = {"id": "vid123456789", "acc": "1789", "name": "r.mp4", "size": videos.CHUNK + 10, "type": "video/mp4", "parts": 2,
              "chunks": {"0": "https://b.private.blob.vercel-storage.com/0", "1": "https://b.private.blob.vercel-storage.com/1"}, "done": True}
         store.set_json("s:video:vid123456789", v)
-        sent, checks = [], []
-
-        def upload(url, **kw):
-            if "rupload.facebook.com" in url:
-                sent.append((kw["headers"]["offset"], kw["headers"]["file_size"], kw["headers"]["Authorization"]))
-                return Resp({"success": True})
-            return real_post(url, **kw)
+        checks = []
 
         def status(url, params=None, **kw):
             if (params or {}).get("fields") == "status_code,status":
                 checks.append(url)
                 return Resp({"status_code": "IN_PROGRESS" if len(checks) == 1 else "FINISHED"})
             return self.ig.get(url, params=params, **kw)
-        with mock.patch.object(engine.requests, "post", upload), mock.patch.object(engine.requests, "get", status), \
+        with mock.patch.object(engine.requests, "get", status), \
                 mock.patch.object(videos, "delete", lambda v: store.redis("DEL", f"s:video:{v['id']}")):
             r = self.c.post("/api/schedule", json={"kind": "reel", "video": "vid123456789", "caption": "Reel!", "now": True})
             post = r.get_json()["post"]
             self.assertEqual(post["status"], "publishing")  # Instagram is still processing it
-            self.assertEqual(sent, [("0", str(v["size"]), "OAuth LONG"), (str(videos.CHUNK), str(v["size"]), "OAuth LONG")])
             reel = [c for c in self.ig.calls if c[1].endswith("/me/media") and (c[2] or {}).get("media_type") == "REELS"]
-            self.assertEqual(reel[0][2]["upload_type"], "resumable")
+            link = reel[0][2]["video_url"]
+            self.assertIn(f"/hooks/video/{post['id']}?sig=", link)
+            path = link.split("://", 1)[1].split("/", 1)[1]
+            with mock.patch.object(videos, "stream", lambda v: iter([b"a" * 5, b"b" * 5])), \
+                    mock.patch.object(videos, "read", lambda v, rng: (b"xy", 0, 1)):
+                full = self.c.get("/" + path)
+                self.assertEqual((full.status_code, full.data, full.headers["Content-Length"]), (200, b"aaaaabbbbb", str(v["size"])))
+                part = self.c.get("/" + path, headers={"Range": "bytes=0-1"})
+                self.assertEqual((part.status_code, part.headers["Content-Range"]), (206, f"bytes 0-1/{v['size']}"))
+            self.assertEqual(self.c.get(f"/hooks/video/{post['id']}?sig=wrong").status_code, 403)
             p = store.get_json(f"s:post:{post['id']}")
             store.redis("ZADD", scheduler.DUE, 0, f"1789|{p['id']}")
             scheduler.run_due(store.load_account, saas.publish_auto_dm)

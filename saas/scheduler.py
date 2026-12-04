@@ -49,7 +49,6 @@ MAX_CHECKS = 90       # 30 minutes of processing, then give up
 MAX_TRIES = 3         # Instagram/network hiccups before a post is marked failed
 MAX_AHEAD = 75 * 86400
 SCOPE = "instagram_business_content_publish"
-RUPLOAD = "https://rupload.facebook.com/ig-api-upload"
 STATUSES = ("scheduled", "publishing", "published", "failed")
 
 
@@ -243,6 +242,14 @@ def hook_sig(pid):
     return hmac.new(_secret(), f"publish|{pid}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
+def video_sig(pid):
+    return hmac.new(_secret(), f"video|{pid}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def video_ok(pid, sig):
+    return bool(sig) and hmac.compare_digest(str(sig), video_sig(pid))
+
+
 def hook_ok(pid, sig):
     return bool(sig) and hmac.compare_digest(str(sig), hook_sig(pid))
 
@@ -369,15 +376,11 @@ def _step(acc, p, on_published):
         p["status"] = "publishing"
         save(p)
     if not p.get("container"):
-        _create(ig, p)
-    if p["kind"] == "reel":
-        v = videos.get(p["video"])
-        if not v:
+        if p["kind"] == "reel" and not videos.get(p["video"]):
             raise PostError("The Reel video was deleted. Upload it again.")
-        if p.get("sent", 0) < v["parts"]:
-            _upload(acc, p, v)
-            if p["sent"] < v["parts"]:
-                return 1
+        _create(ig, p)
+    if p["kind"] == "reel" and not videos.get(p["video"]):
+        raise PostError("The Reel video was deleted. Upload it again.")
     st = ig.get(p["container"], fields="status_code,status")
     code = st.get("status_code", "FINISHED")
     if code in ("ERROR", "EXPIRED"):
@@ -424,37 +427,18 @@ def _create(ig, p):
             save(p)
         c = ig.post("me/media", form={"media_type": "CAROUSEL", "children": ",".join(kids), "caption": p["caption"]})
     else:
-        c = ig.post("me/media", form={"media_type": "REELS", "upload_type": "resumable", "caption": p["caption"],
-                                  "share_to_feed": True})
-        p["sent"] = 0
+        # Instagram downloads the Reel from a signed link that streams it from our store
+        c = ig.post("me/media", form={"media_type": "REELS", "video_url": f"{base}/hooks/video/{p['id']}?sig={video_sig(p['id'])}",
+                                       "caption": p["caption"], "share_to_feed": True})
     p["container"] = str(c["id"])
     save(p)
-
-
-def _upload(acc, p, v):
-    """Sends the Reel's stored pieces to Instagram, in order, until STEP_BUDGET is used."""
-    start = time.monotonic()
-    while p["sent"] < v["parts"] and time.monotonic() - start < STEP_BUDGET:
-        n = p["sent"]
-        url = v["chunks"][str(n)]
-        hdr = {"authorization": f"Bearer {files._token()}"} if ".private.blob." in url else {}
-        r = requests.get(url, headers=hdr, timeout=30)
-        if not r.ok:
-            raise RuntimeError(f"{r.status_code}: couldn't read the stored video")
-        r = requests.post(f"{RUPLOAD}/{engine.API_VERSION}/{p['container']}", data=r.content, timeout=60,
-                          headers={"Authorization": f"OAuth {acc['token']}", "offset": str(n * videos.CHUNK),
-                                   "file_size": str(v["size"])})
-        if not r.ok:
-            raise RuntimeError(f"{r.status_code}: {r.text}")
-        p["sent"] = n + 1
-        save(p)
 
 
 def retry(acc, p):
     """A failed post, back in the queue now (keeps a published container if it got that far)."""
     p.update(status="scheduled", error="", tries=0, checks=0)
-    if p["kind"] == "reel" and p.get("container") and p.get("sent", 0) == 0:
-        p.pop("container", None)
+    if p["kind"] == "reel" and p.get("container") and not p.get("media_id"):
+        p.pop("container", None)  # a fresh container: Instagram downloads the video again
     if p.get("at", 0) < time.time():
         p["at"] = int(time.time())
     put(acc, p)

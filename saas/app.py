@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from urllib.parse import quote as url_quote, urlencode
 
 import requests
-from flask import Flask, got_request_exception, abort, jsonify, make_response, Response, redirect, render_template, request, session, url_for
+from flask import Flask, got_request_exception, abort, jsonify, make_response, Response, redirect, render_template, request, session, url_for, stream_with_context
 
 import ai_agent
 import content_drafts
@@ -3732,6 +3732,30 @@ def api_schedule_video_done(vid):
     except videos.VideoError as e:
         return jsonify(error=str(e)), 400
     return jsonify(id=v["id"], name=v["name"], size=v["size"])
+
+
+@app.get("/hooks/video/<pid>")
+def hook_video(pid):
+    """The Reel's video for Instagram to download (signed link): whole file streamed, or one piece per Range request."""
+    if not scheduler.video_ok(pid, request.args.get("sig")):
+        abort(403)
+    p = store.get_json(f"s:post:{pid}")
+    v = videos.get(p.get("video")) if p else None
+    if not v or v.get("acc") != p["acc"] or not v.get("done"):
+        abort(404)
+    head = {"Accept-Ranges": "bytes", "Cache-Control": "no-store", "Content-Disposition": "inline"}
+    rng = request.headers.get("Range", "")
+    if rng:
+        try:
+            data, a, b = videos.read(v, rng)
+        except videos.VideoError as err:
+            if str(err) == "range":
+                return Response(status=416, headers={"Content-Range": f"bytes */{v['size']}"})
+            abort(502)
+        return Response(data, status=206, mimetype=v["type"], headers={**head, "Content-Range": f"bytes {a}-{b}/{v['size']}",
+                                                                      "Content-Length": str(len(data))})
+    return Response(stream_with_context(videos.stream(v)), status=200, mimetype=v["type"],
+                    headers={**head, "Content-Length": str(v["size"])}, direct_passthrough=True)
 
 
 @app.post("/hooks/publish/<pid>")

@@ -130,6 +130,16 @@ def read(v, range_header):
     return data, start, start + len(data) - 1
 
 
+def stream(v, piece=65536):
+    """The whole video, piece by piece, without holding it in memory."""
+    for n in range(v["parts"]):
+        url = v["chunks"][str(n)]
+        hdr = {"authorization": f"Bearer {files._token()}"} if ".private.blob." in url else {}
+        with requests.get(url, headers=hdr, timeout=30, stream=True) as r:
+            r.raise_for_status()
+            yield from r.iter_content(piece)
+
+
 def delete(v):
     try:
         requests.post(f"{files.API}/delete", json={"urls": list(v["chunks"].values())}, timeout=20,
