@@ -145,10 +145,14 @@ class Instagram:
             return {"username": name, "is_user_follow_business": True}
         return self._raw_get(path, **({"fields": fields} if fields else {}), **params)
 
-    def post(self, path, payload=None, **params):
+    def post(self, path, payload=None, form=None, **params):
+        """payload goes as JSON; form as form fields (what the content publishing endpoints read)."""
         if self.acc.get("demo"):
             return {"id": "demo"}
         params["access_token"] = self.acc["token"]
+        if form is not None:
+            form = {k: ("true" if v is True else "false" if v is False else v) for k, v in form.items()}
+            return self._check(requests.post(f"{self.base}/{path}", params=params, data=form, timeout=20))
         return self._check(requests.post(f"{self.base}/{path}", params=params, json=payload, timeout=20))
 
     def delete(self, path, payload=None, **params):
