@@ -59,6 +59,12 @@ IG_APP_ID = env("IG_APP_ID")              # Instagram app ID (Instagram → API 
 IG_APP_SECRET = env("IG_APP_SECRET")      # Instagram app secret (also signs webhooks)
 VERIFY_TOKEN = env("IG_VERIFY_TOKEN", "change-me")
 CRON_SECRET = env("CRON_SECRET")
+# Facebook Pages (Messenger auto DM): the Meta app's own ID and secret (App settings → Basic), not the Instagram login ones.
+FB_APP_ID = env("FB_APP_ID")
+FB_APP_SECRET = env("FB_APP_SECRET")
+FB_LOGIN_CONFIG_ID = env("FB_LOGIN_CONFIG_ID")  # Facebook Login for Business configuration; else the scopes below are asked
+FB_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_engagement,pages_messaging"
+FB_FIELDS = "feed,messages,messaging_postbacks"
 OWNER_PASSWORD = env("OWNER_PASSWORD")    # for /owner (list of connected accounts)
 PUBLIC_URL = env("PUBLIC_URL").rstrip("/")  # e.g. https://app.likhodm.com; else taken from the request
 BRAND = env("BRAND_NAME", "ReplyInbox")
@@ -165,7 +171,7 @@ def avatar_url(acc):
 def public_account(acc):
     """What the dashboard may see: never the token."""
     return {**{k: acc.get(k) for k in ("id", "username", "name", "followers", "created", "paused", "demo", "plan",
-                                        "pro_until")}, "pic": avatar_url(acc), "pro": store.is_pro(acc), "plan_name": plans.PLANS[plans.plan_of(acc)]["name"],
+                                        "pro_until")}, "platform": acc.get("platform") or "instagram", "pic": avatar_url(acc), "pro": store.is_pro(acc), "plan_name": plans.PLANS[plans.plan_of(acc)]["name"],
             "follow_gate": plans.has(acc, "follow_gate"), "locks_on": plans.LOCKS_ON, "plan_view": plans.view(acc)}
 
 
@@ -206,7 +212,7 @@ def render_app(template, active, **extra):
     # every section the account could have, with whether it's on: the Apps page shows and hides them without a reload
     nav = [(key, href, label, bool(core or on.get(key))) for key, href, label, core in SECTIONS
            if (key != "youtube" or youtube.available(acc)) and (key != "files" or files.available(acc))
-           and (key != "schedule" or scheduler.available(acc))]
+           and (key != "schedule" or scheduler.available(acc)) and (key != "report" or not engine.is_facebook(acc))]
     return render_template(template, acc=public_account(acc), active=active, nav=nav, apps=on, role=current_role(),
                            linked=[a for a in linked_accounts() if a["id"] != acc["id"]], user=current_user(),
                            page_url=f"{request.host_url.rstrip('/')}/{acc.get('username', '')}", **extra)
@@ -1084,7 +1090,138 @@ def connect_page():
                            invited_by=ref, show_invite=not accs and not user.get("referred_by"),
                            tried=not accs and bool(user.get("connect_clicked")),
                            error=request.args.get("error", ""), why=request.args.get("why", ""), ready=bool(IG_APP_ID),
+                           fb_ready=fb_available(user),
                            pre=pre, inapp=inapp, ios="iPhone" in request.user_agent.string or "iPad" in request.user_agent.string)
+
+
+def fb_available(user):
+    """Whether this login sees "Connect a Facebook Page" (FACEBOOK_PAGES: "all", or emails / login ids, comma separated)."""
+    allow = {a.strip().lower() for a in env("FACEBOOK_PAGES").split(",") if a.strip()}
+    return bool(FB_APP_ID and FB_APP_SECRET and user) and (
+        "all" in allow or (user.get("email") or "").lower() in allow or str(user.get("id")) in allow)
+
+
+@app.get("/login/facebook")
+def login_facebook():
+    """Starts Facebook login to connect a Facebook Page (comment → Messenger DM)."""
+    user = current_user()
+    if not user:
+        return redirect(url_for("signin_page"))
+    if not fb_available(user):
+        return redirect(url_for("connect_page", error="Facebook Pages aren't available yet."))
+    session["fb_state"] = state = make_state(user)
+    params = {"client_id": FB_APP_ID, "redirect_uri": base_url() + "/auth/fb/callback", "response_type": "code", "state": state}
+    if FB_LOGIN_CONFIG_ID:
+        params["config_id"] = FB_LOGIN_CONFIG_ID
+    else:
+        params["scope"] = FB_SCOPES
+    return redirect(f"https://www.facebook.com/{engine.FB_GRAPH.rsplit('/', 1)[1]}/dialog/oauth?" + urlencode(params))
+
+
+def fb_pages_for(code):
+    """Swaps Facebook's login code for the Pages this person manages: [{id, name, token, pic}]."""
+    r = requests.get(f"{engine.FB_GRAPH}/oauth/access_token", timeout=20, params={
+        "client_id": FB_APP_ID, "client_secret": FB_APP_SECRET, "redirect_uri": base_url() + "/auth/fb/callback", "code": code})
+    r.raise_for_status()
+    short = r.json()["access_token"]
+    r = requests.get(f"{engine.FB_GRAPH}/oauth/access_token", timeout=20, params={  # long-lived, so Page tokens never expire
+        "grant_type": "fb_exchange_token", "client_id": FB_APP_ID, "client_secret": FB_APP_SECRET, "fb_exchange_token": short})
+    r.raise_for_status()
+    user_token = r.json()["access_token"]
+    pages, url, params = [], f"{engine.FB_GRAPH}/me/accounts", {"access_token": user_token, "limit": 100,
+                                                                  "fields": "id,name,access_token,picture{url},tasks"}
+    for _ in range(5):
+        r = requests.get(url, params=params, timeout=20)
+        r.raise_for_status()
+        data = r.json()
+        pages += [{"id": str(p["id"]), "name": p.get("name", ""), "token": p.get("access_token", ""),
+                   "pic": ((p.get("picture") or {}).get("data") or {}).get("url", "")}
+                  for p in data.get("data") or [] if p.get("access_token")]
+        url, params = (data.get("paging") or {}).get("next"), {}
+        if not url:
+            break
+    return pages
+
+
+@app.get("/auth/fb/callback")
+def auth_fb_callback():
+    user = current_user()
+    if not user:
+        return redirect(url_for("signin_page"))
+    state = request.args.get("state", "")
+    expected = session.pop("fb_state", None)
+    if request.args.get("error") or not request.args.get("code"):
+        return redirect(url_for("connect_page", error="Facebook login was cancelled. Try again whenever you're ready."))
+    if not (expected and hmac.compare_digest(str(expected), state)) and state_owner(state) != user["id"]:
+        return redirect(url_for("connect_page", error="That Facebook login expired. Try again."))
+    try:
+        pages = fb_pages_for(request.args["code"])
+    except Exception as e:
+        app.logger.warning("Facebook login failed: %s", e)
+        return redirect(url_for("connect_page", error="Facebook login didn't finish. Try again."))
+    if not pages:
+        return redirect(url_for("connect_page", error="No Facebook Page found. Create a Page (or ask its admin to add you), "
+                                                      "and tick it on Facebook's screen when you connect."))
+    if len(pages) == 1:
+        return connect_fb_page(user, pages[0])
+    pick = secrets.token_urlsafe(12)  # Page tokens stay on the server, never in the cookie
+    store.redis("SET", f"s:fbpick:{pick}", json.dumps({"user": user["id"], "pages": pages}), "EX", 900)
+    session["fb_pick"] = pick
+    return redirect(url_for("fb_pick_page"))
+
+
+def fb_pending(user):
+    pick = session.get("fb_pick")
+    got = store.get_json(f"s:fbpick:{pick}") if pick else None
+    return got["pages"] if got and got.get("user") == user["id"] else None
+
+
+@app.get("/connect/facebook")
+def fb_pick_page():
+    user = current_user()
+    pages = fb_pending(user) if user else None
+    if not pages:
+        return redirect(url_for("connect_page"))
+    return render_template("fb_pick.html", user=user, pages=[{k: p[k] for k in ("id", "name", "pic")} for p in pages])
+
+
+@app.post("/connect/facebook/<page_id>")
+def fb_pick(page_id):
+    if request.headers.get("Sec-Fetch-Site") == "cross-site":
+        abort(403)
+    user = current_user()
+    pages = fb_pending(user) if user else None
+    page = next((p for p in pages or [] if p["id"] == page_id), None)
+    if not page:
+        return redirect(url_for("connect_page", error="That Facebook login expired. Try again."))
+    store.redis("DEL", f"s:fbpick:{session.pop('fb_pick', '')}")
+    return connect_fb_page(user, page)
+
+
+def connect_fb_page(user, page):
+    """Saves a Facebook Page to this login and turns on its comment and Messenger events."""
+    pid = page["id"]
+    existing = store.load_account(pid)
+    try:
+        users.check_can_add(user, existing, pid)
+    except users.LoginError as e:
+        return redirect(url_for("connect_page", error=str(e)))
+    acc = existing or {"id": pid, "created": int(time.time()), "paused": False}
+    acc.update(platform="facebook", username=page["name"], name=page["name"], pic=page.get("pic", ""), token=page["token"],
+               token_at=int(time.time()), invite=acc.get("invite") or user.get("invite", ""))
+    users.claim(user, acc)
+    store.redis("DEL", store.account_key(pid, "token_dead"))
+    try:
+        r = requests.post(f"{engine.FB_GRAPH}/{pid}/subscribed_apps", timeout=20,
+                          params={"subscribed_fields": FB_FIELDS, "access_token": page["token"]})
+        if not r.ok:
+            raise RuntimeError(r.text[:300])
+    except Exception as e:
+        store.log_activity(pid, "", "", "", "connect", "error", f"Couldn't turn on comment and Messenger events: {e}")
+    funnel.note("reconnected" if existing else "connected", user)
+    session.pop("member", None)
+    session["uid"] = pid
+    return redirect(url_for("automations_page"))
 
 
 def in_app_browser():
@@ -1371,7 +1508,8 @@ def logout():
 def remove_account(acc):
     """Disconnects an Instagram account: stops its webhooks, revokes YouTube, unlinks it from its login, deletes its data."""
     try:  # stop Instagram sending this account's events; best effort
-        requests.delete(f"{engine.GRAPH}/me/subscribed_apps", params={"access_token": acc.get("token", "")}, timeout=10)
+        where = f"{engine.FB_GRAPH}/{acc['id']}" if engine.is_facebook(acc) else f"{engine.GRAPH}/me"
+        requests.delete(f"{where}/subscribed_apps", params={"access_token": acc.get("token", "")}, timeout=10)
     except Exception:
         pass
     try:
@@ -1736,8 +1874,11 @@ def api_autodm_summary():
                                                          "follows": series("gate_follows")})
 
 
+FB_POST_ID = re.compile(r"\d{1,25}_\d{1,25}")  # a Facebook Page post: PAGEID_POSTID
+
+
 def valid_rule_key(key):
-    return key in ("*", "next", "live") or key.isdigit() or key in engine.STORY_KEYS or (engine.is_keyword_rule(key) and key[3:].replace("_", "").isalnum())
+    return key in ("*", "next", "live") or key.isdigit() or bool(FB_POST_ID.fullmatch(key)) or key in engine.STORY_KEYS or (engine.is_keyword_rule(key) and key[3:].replace("_", "").isalnum())
 
 
 @app.put("/api/rules/<key>")
@@ -1927,7 +2068,7 @@ def delete_rule(acc, key):
 @app.post("/api/reels/<media_id>/past-comments")
 def api_past_comments(media_id):
     """Sends the reel's automation to comments from the last 7 days that came before it was set up."""
-    if not media_id.isdigit():
+    if not (media_id.isdigit() or FB_POST_ID.fullmatch(media_id)):
         return jsonify(error="Bad reel id"), 400
     try:
         return jsonify(engine.backfill_comments(current_account(), media_id))
@@ -2014,7 +2155,7 @@ def api_giveaway():
     acc = current_account()
     data = request.get_json(force=True)
     media_id = str(data.get("media_id", ""))
-    if not media_id.isdigit():
+    if not (media_id.isdigit() or FB_POST_ID.fullmatch(media_id)):
         return jsonify(error="Pick a post first."), 400
     try:
         return jsonify(engine.pick_winners(
@@ -4417,8 +4558,11 @@ def verify_webhook():
 
 
 def valid_signature(raw, header):
-    expected = "sha256=" + hmac.new(IG_APP_SECRET.encode(), raw, hashlib.sha256).hexdigest()
-    return bool(IG_APP_SECRET) and hmac.compare_digest(expected, header or "")
+    """Instagram-login events are signed with the Instagram app secret, Facebook Page events with the Meta app secret."""
+    for secret in (IG_APP_SECRET, FB_APP_SECRET):
+        if secret and hmac.compare_digest("sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest(), header or ""):
+            return True
+    return False
 
 
 def run_task(fn, *args):
@@ -4561,7 +4705,7 @@ def cron_refresh_tokens():
     for ig_id in store.account_ids():
         acc = store.load_account(ig_id)
         # Long-lived tokens last 60 days and can be renewed once they're a day old: renew weekly.
-        if not acc or time.time() - acc.get("token_at", 0) < 7 * 86400:
+        if not acc or time.time() - acc.get("token_at", 0) < 7 * 86400 or engine.is_facebook(acc):
             continue
         try:
             r = requests.get("https://graph.instagram.com/refresh_access_token", timeout=20, params={

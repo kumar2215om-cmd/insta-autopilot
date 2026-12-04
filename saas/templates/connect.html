@@ -27,6 +27,9 @@
   ul.req li { display:flex; gap:10px; align-items:flex-start; }
   ul.req li::before { content:"✓"; color:var(--ok); font-weight:900; }
   .btn.wide { width:100%; }
+  .fbbtn { margin-top:12px; gap:8px; }
+  .fbbtn span { width:20px; height:20px; border-radius:99px; background:#1877F2; color:#fff; font:800 14px/20px Arial, sans-serif; display:inline-block; text-align:center; }
+  .fbtag { font-size:11px; color:#1877F2; font-weight:700; }
   .alert { background:#FEEFEC; color:var(--bad); border-radius:12px; padding:10px 14px; font-size:14px; margin:0 0 16px; }
   .accs { display:grid; gap:8px; margin:22px 0 0; padding-top:18px; border-top:1px solid var(--line); }
   .acc { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:14px; text-decoration:none; color:var(--ink); }
@@ -75,7 +78,7 @@
     <ul class="req">
       <li>A Business or Creator account (free to switch in Instagram settings)</li>
       <li>Official Meta login: you can remove access anytime</li>
-      <li>We never post, follow or unfollow for you: only the replies and DMs you set up</li>
+      <li>We never follow or unfollow for you, and only post what you schedule yourself: just the replies, DMs and posts you set up</li>
       {% if locks %}<li>{{ accounts|length }} of {{ limit }} account{{ "s" if limit != 1 }} on your plan connected</li>{% endif %}
     </ul>
     {% if not ready %}
@@ -128,6 +131,8 @@
       <a class="btn wide" href="/login">{{ "Try again: Connect Instagram" if tried else "Connect Instagram" }}</a>
       {% if not accounts %}<p class="fine muted" style="margin-top:10px"><a href="/connect?pre=unsure">Not sure it's a Creator or Business account?</a></p>{% endif %}
       {% endif %}
+      {% if fb_ready %}<a class="btn ghost wide fbbtn" href="/login/facebook"><span aria-hidden="true">f</span> Connect a Facebook Page</a>
+      <p class="fine muted" style="margin-top:6px">Comment on your Page's posts → Messenger DM with your link. Pages only: Facebook doesn't allow this on personal profiles.</p>{% endif %}
     {% endif %}
     {% if show_invite %}
     <div class="invite" id="invite">
@@ -156,7 +161,7 @@
     <div class="accs">
       <div class="small muted">Your accounts</div>
       {% for a in accounts %}
-        <a class="acc" href="/app" data-switch="{{ a.id }}">{% if a.pic %}<img src="{{ a.pic }}" alt="">{% else %}<span class="av" aria-hidden="true"></span>{% endif %}<b>@{{ a.username }}</b><span>Open →</span></a>
+        <a class="acc" href="/app" data-switch="{{ a.id }}">{% if a.pic %}<img src="{{ a.pic }}" alt="">{% else %}<span class="av" aria-hidden="true"></span>{% endif %}<b>{{ a.username if a.platform == "facebook" else "@" ~ a.username }}</b>{% if a.platform == "facebook" %}<span class="fbtag">Facebook Page</span>{% endif %}<span>Open →</span></a>
       {% endfor %}
     </div>
     {% endif %}

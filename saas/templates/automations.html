@@ -254,6 +254,7 @@
 {% block scripts %}
 <script>
 const LINKED = {{ (linked if role == "owner" and not acc.demo else [])|tojson }};  // the login's other Instagram accounts
+const IS_FB = {{ "true" if acc.platform == "facebook" else "false" }};  // a Facebook Page: comments + Messenger only
 const ME = {username: "{{ acc.username }}", pic: "{{ acc.pic or '' }}", followGate: {{ "true" if acc.follow_gate else "false" }}, locksOn: {{ "true" if acc.locks_on else "false" }}};
 /* Link picker: fills a link box with the link page, the referral link, a product from the link page or an uploaded file */
 const QUICK = {page: location.origin + "/" + ME.username, ref: {{ "true" if role == "owner" and not acc.demo else "false" }} ? location.origin + "/r/" + ME.username : "", items: [], files: []};
@@ -467,7 +468,7 @@ function openWizard({key, duplicate, template, mediaId}) {
              btn_on: !!r.dm_button_url, more: (r.dm_buttons_more || []).map(b => ({...b})), menu: (r.menu || []).map(m => ({...m})), track_links: r.track_links !== false, keywords: [...(r.keywords || [])], exclude: [...(r.exclude || [])],
              once_per_person: key || template ? !!r.once_per_person : true, delay_min: +r.delay_min || 0}};
   if (!key && !template) wiz.r.require_follow = true;
-  if (!ME.followGate) wiz.r.require_follow = false;  // Free plan once plan locks are on
+  if (!ME.followGate || IS_FB) wiz.r.require_follow = false;  // Free plan once plan locks are on; Facebook can't check follows
   drawWizard(); $("wiz").showModal();
 }
 $("wizClose").onclick = () => $("wiz").close();
@@ -493,9 +494,9 @@ function drawWizard() {
     h = [["comment", "💬", "Comments on your post or reel", "Reply publicly and DM them your link"],
          ["dm", "✈️", "Sends you a DM", "When someone messages you a keyword"],
          ["story", "◎", "Replies to your story", "A story saying \"Reply LINK\""],
-         ["mention", "@", "Mentions you in their story", "Send a thank-you DM"]].map(([k, ic, t, d]) =>
+         ["mention", "@", "Mentions you in their story", "Send a thank-you DM"]].filter(([k]) => !IS_FB || k === "comment" || k === "dm").map(([k, ic, t, d]) =>
       `<button class="opt" type="button" data-trigger="${k}"><span class="ic" style="background:var(--accent-soft)">${ic}</span><span>${t} ${["story", "mention"].includes(k) ? lockBadge("story_replies") : ""}<span class="d">${d}</span></span></button>`).join("")
-      + `<button class="opt" type="button" data-trigger="live"><span class="ic" style="background:var(--warn-soft)">🔴</span><span>Comments on your Live <span class="chip" style="margin-left:4px">beta</span><span class="d">Keyword in a Live comment → link in DM</span></span></button>`;
+      + (IS_FB ? "" : `<button class="opt" type="button" data-trigger="live"><span class="ic" style="background:var(--warn-soft)">🔴</span><span>Comments on your Live <span class="chip" style="margin-left:4px">beta</span><span class="d">Keyword in a Live comment → link in DM</span></span></button>`);
   }
   if (s === "post") {
     h = acctHtml() + `<div><span class="lbl">The comment is on…</span><div class="seg">
@@ -539,7 +540,7 @@ function drawWizard() {
           <textarea rows="2" data-f="opening_dm_b" maxlength="640" placeholder="Version B: half your audience gets this one" style="margin-top:8px" aria-label="Version B">${esc(R.opening_dm_b || "")}</textarea>${abBox(wiz.origKey)}</details>` : ""}</div>`;
     h += `<p class="lbl" style="margin:4px 0 -4px">Before the primary DM, send them…</p>`;
     const gateTag = `<span class="chip" style="margin-left:6px">${ME.locksOn ? "Creator and up" : "paid plans · free in beta"}</span>`;
-    h += `<div class="blk"><div class="hd"><b>A DM asking to follow you${gateTag}</b>${ME.followGate ? toggle("require_follow", R.require_follow)
+    if (!IS_FB) h += `<div class="blk"><div class="hd"><b>A DM asking to follow you${gateTag}</b>${ME.followGate ? toggle("require_follow", R.require_follow)
         : `<a class="btn sm" href="/#pricing">Upgrade</a>`}</div>
       ${!ME.followGate ? `<p class="hint" style="margin:0">Only send the link to people who follow you. Available on Creator and up.</p>`
         : R.require_follow ? `<textarea rows="3" data-f="follow_dm" maxlength="640" aria-label="Follow check message">${esc(R.follow_dm)}</textarea>
