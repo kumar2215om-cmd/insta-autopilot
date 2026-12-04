@@ -372,6 +372,7 @@ function menuHtml(key) {
     <button type="button" data-act="rename">🏷️ Rename</button>
     <button type="button" data-act="toggle">${r.enabled === false ? "▶️ Resume automation" : "⏸️ Pause automation"}</button>
     ${!key.startsWith("story:") ? `<button type="button" data-act="dup">📄 Duplicate automation</button>` : ""}
+    ${LINKED.length ? `<button type="button" data-act="copyto">📋 Copy to another account</button>` : ""}
     ${triggerOf(key, r).trigger === "comment" ? `<button type="button" data-act="replies">${r.replies_on === false ? "💬 Turn on comment replies" : "🔕 Turn off comment replies"}</button>` : ""}
     ${/^\d+$/.test(key) ? `<button type="button" data-act="past">⏪ Send to past comments</button>` : ""}
     ${m && m.permalink ? `<a href="${esc(m.permalink)}" target="_blank" rel="noopener">↗️ View on Instagram</a>` : ""}
@@ -400,6 +401,7 @@ document.addEventListener("click", async (e) => {
       if (a.dataset.act === "insights") return openInsights(key);
       if (a.dataset.act === "edit") return openWizard({key});
       if (a.dataset.act === "dup") return openWizard({key, duplicate: true});
+      if (a.dataset.act === "copyto") { openWizard({key, duplicate: true}); $("swTitle").textContent = "Copy to which account?"; return openSwitch(); }
       if (a.dataset.act === "rename") { const name = prompt("Name this automation", r.label || ""); if (name === null) return; await saveRule(key, {...r, label: name}); toast("Renamed"); }
       if (a.dataset.act === "toggle") { await saveRule(key, {...r, enabled: r.enabled === false}); toast(r.enabled === false ? "Resumed" : "Paused"); }
       if (a.dataset.act === "replies") { await saveRule(key, {...r, replies_on: r.replies_on === false}); toast(r.replies_on === false ? "Comment replies on" : "Comment replies off"); }
@@ -649,6 +651,11 @@ function addKw(v) {
   if (w && !wiz.r.keywords.includes(w)) wiz.r.keywords.push(w);
   drawWizard(); $("kwIn")?.focus();
 }
+function openSwitch() {
+  $("swList").innerHTML = LINKED.map(a => `<button type="button" data-to="${esc(a.id)}">${a.pic ? `<img src="${esc(a.pic)}" alt="">` : `<span class="av" aria-hidden="true"></span>`}@${esc(a.username)}</button>`).join("")
+    + `<a class="small" href="/connect" style="padding:6px 4px">＋ Add another Instagram account</a>`;
+  $("swDlg").showModal();
+}
 /* switch Instagram account from inside the editor (like the sidebar switcher), then reopen the editor on the same trigger */
 $("swClose").onclick = () => $("swDlg").close();
 $("swDlg").addEventListener("click", async (e) => {
@@ -658,16 +665,16 @@ $("swDlg").addEventListener("click", async (e) => {
   b.disabled = true;
   try {
     await api("/api/switch", {method: "POST", body: JSON.stringify({id: b.dataset.to})});
-    location.hash = "new:" + (wiz && wiz.origKey ? "" : wiz.trigger || "");
+    // carry what's written in the editor to the other account (its reels differ, so the post is picked again there)
+    if (wiz && wiz.trigger) {
+      try { sessionStorage.setItem("ri_carry", JSON.stringify({r: wiz.r, trigger: wiz.trigger, target: wiz.target, match: wiz.match, from: ME.username, at: Date.now()})); } catch (e) {}
+      location.hash = "carry";
+    } else location.hash = "new:";
     location.reload();
   } catch (err) { toast(err.message); b.disabled = false; }
 });
 $("wizBody").addEventListener("click", (e) => {
-  if (e.target.closest("[data-wswitch]")) {
-    $("swList").innerHTML = LINKED.map(a => `<button type="button" data-to="${esc(a.id)}">${a.pic ? `<img src="${esc(a.pic)}" alt="">` : `<span class="av" aria-hidden="true"></span>`}@${esc(a.username)}</button>`).join("")
-      + `<a class="small" href="/connect" style="padding:6px 4px">＋ Add another Instagram account</a>`;
-    return $("swDlg").showModal();
-  }
+  if (e.target.closest("[data-wswitch]")) { $("swTitle").textContent = "Switch account"; return openSwitch(); }
   const t = e.target.closest("[data-trigger]");
   if (t) { wiz.trigger = t.dataset.trigger; wiz.step = 1; if (wiz.trigger === "mention") Object.assign(wiz.r, {opening_on: false, require_follow: false, dm: "Thank you so much for the shoutout {username}! 🙏❤️"});
            if (wiz.trigger === "story") Object.assign(wiz.r, {opening_on: false, require_follow: false}); return drawWizard(); }
@@ -961,7 +968,17 @@ $("refresh").onclick = async () => {
   welcome = await api("/api/welcome").catch(() => welcome); drawWelcome(); loadBc();
   await loadMedia(false);
   const want = decodeURIComponent(location.hash.slice(1));
-  if (want.startsWith("new:")) {  // just switched account from the editor: carry on creating, on the same trigger
+  let carry = null;
+  try { carry = JSON.parse(sessionStorage.getItem("ri_carry") || "null"); sessionStorage.removeItem("ri_carry"); } catch (e) {}
+  if (want === "carry" && carry && Date.now() - carry.at < 30 * 60 * 1000) {
+    history.replaceState(null, "", location.pathname);
+    openWizard({});
+    Object.assign(wiz, {trigger: carry.trigger, target: carry.target || "specific", match: carry.match || wiz.match, mediaId: "", origKey: null, step: 1,
+                        r: {...carry.r, enabled: true}});
+    if (!ME.followGate) wiz.r.require_follow = false;
+    drawWizard();
+    toast(`Copied from @${carry.from}${carry.trigger === "comment" && wiz.target === "specific" ? ". Pick the post or reel for it." : ". Check it and save."}`);
+  } else if (want.startsWith("new:")) {  // just switched account from the editor: carry on creating, on the same trigger
     history.replaceState(null, "", location.pathname);
     openWizard({});
     const trig = want.slice(4), btn = trig && $("wizBody").querySelector(`[data-trigger="${CSS.escape(trig)}"]`);
