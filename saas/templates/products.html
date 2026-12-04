@@ -89,9 +89,12 @@
   .prod .nums span { display:block; font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--mute); }
   .prod .nums b { display:block; font:600 17px var(--display); letter-spacing:-.02em; margin-top:2px; font-variant-numeric:tabular-nums; }
   .prod .nums .rev b { color:#16A34A; }
+  .prod .nums a { min-width:84px; padding:8px 12px; border:1px solid var(--line); border-radius:12px; background:var(--bg); color:inherit; text-decoration:none; }
+  .prod .nums a:hover { border-color:var(--accent); }
+  .prod .nums a span { color:var(--accent-ink); }
   .prod .acts { grid-column:2 / -1; justify-content:flex-start; }
   @media (max-width:900px) { .kpis { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-  @media (max-width:700px) { .prod .nums { grid-column:1 / -1; } .prod .nums div { flex:1; min-width:0; } .kpis .n { font-size:24px; } }
+  @media (max-width:700px) { .prod .nums { grid-column:1 / -1; } .prod .nums div, .prod .nums a { flex:1; min-width:0; } .kpis .n { font-size:24px; } }
   .bad { outline:2px solid var(--coral, #FF5B3A) !important; outline-offset:1px; border-radius:10px; }
   #eMsg { color:#E5484D; font-weight:600; }
   @media (max-width:860px) { .savebar { bottom:calc(68px + env(safe-area-inset-bottom)); } }
@@ -102,6 +105,16 @@
     .prod .pxtra { display:none; }
     .prod.open .pxtra { display:contents; }
   }
+  .sharedlg { border:0; border-radius:20px; padding:18px; width:min(520px, calc(100vw - 24px)); box-shadow:0 30px 80px rgba(17,19,24,.35); }
+  .sharedlg[open] { display:grid; gap:12px; }
+  .sharedlg::backdrop { background:rgba(17,19,24,.45); }
+  .shhead { display:flex; align-items:center; } .shhead b { font-size:18px; margin-right:auto; }
+  .sharedlg .x { width:34px; height:34px; border:0; background:none; border-radius:10px; font-size:18px; color:var(--mute); cursor:pointer; }
+  .shtabs { display:flex; gap:6px; overflow-x:auto; }
+  .shtabs button { flex:none; border:1px solid var(--line); background:var(--card); border-radius:99px; padding:7px 14px; font:600 13.5px var(--text); color:var(--body); cursor:pointer; }
+  .shtabs button[aria-selected="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  #shText { width:100%; font:14px/1.5 var(--text); resize:vertical; }
+  .shacts { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .shacts .btn { justify-content:center; text-align:center; }
 </style>
 {% endblock %}
 {% block content %}
@@ -230,6 +243,17 @@
   <h2>Sales</h2>
   <div class="scroll"><table class="tbl" id="sales"></table></div>
 </section>
+<dialog id="shareDlg" class="sharedlg" aria-labelledby="shTitle">
+  <div class="shhead"><b id="shTitle">Share your product</b><button class="x" type="button" data-shclose aria-label="Close">✕</button></div>
+  <div class="shtabs" role="tablist" aria-label="Where to share">
+    <button type="button" role="tab" data-sh="ig" aria-selected="true">Instagram</button><button type="button" role="tab" data-sh="wa" aria-selected="false">WhatsApp</button>
+    <button type="button" role="tab" data-sh="li" aria-selected="false">LinkedIn</button><button type="button" role="tab" data-sh="x" aria-selected="false">X</button></div>
+  <textarea id="shText" rows="9" aria-label="Caption (you can edit it)"></textarea>
+  <div class="row" style="justify-content:space-between; gap:8px"><span class="muted small" id="shCount"></span><button class="btn ghost sm" type="button" id="shAgain">🔀 Try another caption</button></div>
+  <p class="hint" id="shHint" style="margin:0"></p>
+  <div class="shacts"><button class="btn ghost" type="button" id="shCopy">Copy caption</button><a class="btn" id="shGo" target="_blank" rel="noopener">Share</a></div>
+  <button class="btn ghost sm" type="button" id="shNative" hidden>More apps…</button>
+</dialog>
 {% endif %}
 {% endblock %}
 {% block scripts %}
@@ -261,11 +285,11 @@ function drawProds() {
   $("prods").innerHTML = S.products.length ? S.products.map(p => `<div class="prod">
       <div class="cv" style="${p.cover ? `background-image:url('${esc(p.cover)}')` : ""}">${p.cover ? "" : ({event: "🎟", booking: "🗓", locked: "🔒"}[p.type] || "📦")}</div>
       <div><b>${esc(p.title)}</b> ${p.enabled ? (sellable() ? "" : `<span class="badge warn">can't be bought yet</span>`) : `<span class="badge">hidden</span>`}<div class="meta">${TYPE_LABEL[p.type || "file"]}${p.stock_left != null ? ` · ${p.stock_left} left` : ""}${p.when ? " · " + esc(p.when) : ""}${p.seats_left != null ? ` · ${p.seats_left} seats left` : ""}${(p.type || "file") === "file" ? " · " + esc(p.file_name || (p.link ? "🔗 link" : "")) : ""}</div></div>
-      <div class="nums"><div><span>Price</span><b>₹${fmt(p.price)}</b></div><div><span>Sales</span><b>${fmt(p.sales || 0)}</b></div><div class="rev"><span>Revenue</span><b>₹${fmt(p.revenue || 0)}</b></div></div>
-      <div class="acts"><button class="btn sm" type="button" data-copy="${esc(p.url)}">Copy link</button><a class="btn ghost sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open</a>
+      <div class="nums"><div><span>Price</span><b>₹${fmt(p.price)}</b></div>${p.sales ? `<a class="tobuyers" href="/app/leads?segment=customers&item=${encodeURIComponent(p.title)}" title="See who bought it"><span>Sales ↗</span><b>${fmt(p.sales)}</b></a>` : `<div><span>Sales</span><b>0</b></div>`}<div class="rev"><span>Revenue</span><b>₹${fmt(p.revenue || 0)}</b></div></div>
+      <div class="acts"><button class="btn sm" type="button" data-copy="${esc(p.url)}">Copy link</button><button class="btn ghost sm" type="button" data-share="${esc(p.id)}">↗ Share</button>
         <button class="btn ghost sm" type="button" data-edit="${esc(p.id)}">Edit</button>
         <button class="btn ghost sm moreb" type="button" data-moreacts aria-label="More actions" aria-expanded="false">⋯</button>
-        <span class="pxtra"><button class="btn ghost sm" type="button" data-dup="${esc(p.id)}" title="Make a hidden copy">Duplicate</button>
+        <span class="pxtra"><a class="btn ghost sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open</a><button class="btn ghost sm" type="button" data-dup="${esc(p.id)}" title="Make a hidden copy">Duplicate</button>
         <button class="btn ghost sm" type="button" data-addpage="${esc(p.id)}" title="Add a card for it to your link in bio">＋ Link in bio</button>
         <button class="btn danger sm" type="button" data-del="${esc(p.id)}">Delete</button></span></div></div>`).join("")
     : `<div class="empty">No products yet. Click <b>＋ New product</b> to sell a file, locked content, an event ticket or 1:1 calls.</div>`;
@@ -468,6 +492,55 @@ document.addEventListener("click", async (e) => {
   }
 });
 load(); loadBanners();
+
+/* ---------- share: a ready caption per app, editable ---------- */
+let shP = null, shTo = "ig", shN = 0;
+const rs = (n) => "₹" + fmt(n);
+function captions(p, to) {
+  const price = p.price_mode === "pwyw" ? `${rs(p.price)}+` : p.mrp && p.mrp > p.price ? `sirf ${rs(p.price)} (${rs(p.mrp)} nahi)` : rs(p.price);
+  const ben = (p.benefits || []).filter(Boolean).slice(0, 4), list = ben.map(b => "✅ " + b).join("\n");
+  const t = p.title, u = p.url;
+  const what = {event: "Seats limited hain", booking: "Slots limited hain", locked: "Abhi unlock karo"}[p.type] || "Instant access milega";
+  const short = [
+    `${t} ab live hai 🚀\n\n${list ? list + "\n\n" : ""}Price: ${price}. ${what} 👇\n${u}`,
+    `Bahut logon ne poocha tha, toh bana diya 🙌\n\n${t}\n${list ? "\n" + list + "\n" : ""}\n${price} mein yahan se lo 👇\n${u}`,
+    `Agar tum bhi ye seekhna chahte ho, ye tumhare liye hai 👇\n\n${t} · ${price}\n${list ? "\n" + list + "\n" : ""}\n${u}`];
+  if (to === "x") return [`${t} is live 🚀 ${price}\n\n${u}`, `Made this for everyone who kept asking: ${t} (${price}) 👇\n${u}`, `New: ${t}. ${what}.\n${u}`];
+  if (to === "li") return [
+    `I just launched ${t}.\n\n${ben.length ? "What you get:\n" + ben.map(b => "• " + b).join("\n") + "\n\n" : ""}Price: ${rs(p.price)}. Link: ${u}\n\n#creator #learning`,
+    `After many requests, ${t} is now available.\n\n${ben.length ? ben.map(b => "→ " + b).join("\n") + "\n\n" : ""}${u}`,
+    `Sharing something I've been building: ${t}.\n\nIf it helps your work, you can get it here: ${u}`];
+  return short;
+}
+const SH_HINT = {ig: "Copy the caption, then post a story and add a Link sticker with your product link.", wa: "Opens WhatsApp with the caption ready. Send it to a chat, a group or your Status.",
+  li: "Opens LinkedIn. Paste the caption (it's copied for you).", x: "Opens X with the post ready."};
+function drawShare() {
+  const list = captions(shP, shTo), text = list[shN % list.length];
+  $("shText").value = text; $("shCount").textContent = `${text.length} characters`;
+  document.querySelectorAll("[data-sh]").forEach(b => b.setAttribute("aria-selected", b.dataset.sh === shTo));
+  $("shHint").textContent = SH_HINT[shTo];
+  $("shGo").hidden = shTo === "ig"; $("shGo").textContent = {wa: "Share on WhatsApp", li: "Open LinkedIn", x: "Post on X"}[shTo] || "Share";
+  shLink();
+}
+function shLink() {
+  const v = $("shText").value;
+  $("shGo").href = shTo === "wa" ? "https://wa.me/?text=" + encodeURIComponent(v) : shTo === "x" ? "https://twitter.com/intent/tweet?text=" + encodeURIComponent(v)
+    : "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(shP.url);
+  $("shCount").textContent = `${v.length} characters`;
+}
+async function shCopy() { try { await navigator.clipboard.writeText($("shText").value); toast("Caption copied ✓"); } catch { prompt("Copy this caption:", $("shText").value); } }
+$("shText").addEventListener("input", shLink);
+$("shAgain").onclick = () => { shN++; drawShare(); };
+$("shCopy").onclick = shCopy;
+$("shGo").addEventListener("click", () => { if (shTo === "li") shCopy(); });
+$("shNative").hidden = !navigator.share;
+$("shNative").onclick = () => navigator.share({title: shP.title, text: $("shText").value}).catch(() => {});
+document.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-share]");
+  if (s) { shP = S.products.find(x => x.id === s.dataset.share); shTo = "ig"; shN = 0; drawShare(); $("shareDlg").showModal(); return; }
+  const tb = e.target.closest("[data-sh]"); if (tb) { shTo = tb.dataset.sh; drawShare(); return; }
+  if (e.target.closest("[data-shclose]") || e.target === $("shareDlg")) $("shareDlg").close();
+});
 </script>
 {% endif %}
 {% endblock %}

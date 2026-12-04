@@ -41,6 +41,10 @@
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; } .grid2 .full { grid-column:1 / -1; }
   .grid2 input { width:100%; }
   @media (max-width:640px) { .grid2 { grid-template-columns:1fr; } }
+  .chart { position:relative; }
+  .chart.sample svg, .chart.sample .ax { filter:grayscale(1); opacity:.35; }
+  .sampletag { position:absolute; inset:0 0 18px; display:grid; place-items:center; text-align:center; pointer-events:none; }
+  .sampletag span { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 14px; font-size:13px; color:var(--body); box-shadow:var(--shadow); max-width:90%; }
 </style>
 {% endblock %}
 {% block content %}
@@ -128,8 +132,12 @@ function qs() {
   if ($("period").value === "custom") { p.set("from", $("from").value); p.set("to", $("to").value); }
   return p;
 }
+const SAMPLE = (i) => Math.round(220 + 140 * Math.sin(i / 2.2) + i * 38);  // example shape for empty charts
 function chart(series, step) {
   if (!series.length) { $("chart").innerHTML = ""; return; }
+  const sample = !series.some(s => s.v);
+  $("chart").classList.toggle("sample", sample);
+  if (sample) series = series.map((s, i) => ({...s, v: SAMPLE(i)}));
   const W = 800, H = 200, max = Math.max(1, ...series.map(s => s.v)), n = series.length;
   const x = (i) => n === 1 ? W / 2 : (i / (n - 1)) * W, y = (v) => H - 14 - (v / max) * (H - 30);
   const line = series.map((s, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(s.v).toFixed(1)}`).join(" ");
@@ -138,7 +146,8 @@ function chart(series, step) {
       <defs><linearGradient id="gEarn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E3BFF" stop-opacity=".22"/><stop offset="1" stop-color="#2E3BFF" stop-opacity="0"/></linearGradient></defs>
       <path d="${line} L${x(n - 1)},${H} L${x(0)},${H} Z" fill="url(#gEarn)"/><path d="${line}" fill="none" stroke="#2E3BFF" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
       ${series.map((s, i) => s.v ? `<circle cx="${x(i)}" cy="${y(s.v)}" r="3.5" fill="#2E3BFF" vector-effect="non-scaling-stroke"><title>${fmtD(s.t)}: ₹${s.v}</title></circle>` : "").join("")}</svg>
-    <div class="ax"><span>${fmtD(series[0].t)}</span>${n > 2 ? `<span>${fmtD(series[Math.floor(n / 2)].t)}</span>` : ""}<span>${fmtD(series[n - 1].t)}</span></div>`;
+    <div class="ax"><span>${fmtD(series[0].t)}</span>${n > 2 ? `<span>${fmtD(series[Math.floor(n / 2)].t)}</span>` : ""}<span>${fmtD(series[n - 1].t)}</span></div>`
+    + (sample ? `<div class="sampletag"><span><b>Example data</b> · your earnings chart fills in after your first sale</span></div>` : "");
 }
 async function load() {
   D = await api("/api/payments?" + qs());

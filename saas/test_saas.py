@@ -731,6 +731,31 @@ class SaasTest(unittest.TestCase):
         self.assertNotIn("old.brand", html)
         self.assertEqual(agents.send_brand_digests(now), 0)  # once a day
 
+    def test_brand_collab_outcome_nudge(self):
+        """5 days after a brand writes, Home asks "Did the collab happen?"; answers are saved and counted."""
+        import agents
+        self.login()
+        now = time.time()
+        for cid, user, created, fit in (("c1", "young.brand", now - 86400, "good"), ("c2", "old.brand", now - 6 * 86400, "good"),
+                                        ("c3", "spammy", now - 9 * 86400, "poor")):
+            store.redis("HSET", agents._brands_key("1789"), cid, json.dumps({"chat_id": cid, "username": user, "status": "new",
+                        "created": int(created), "updated": int(created), "brand": "B", "offer": "x", "fit": fit}))
+        n = self.c.get("/api/agents/nudge").get_json()["nudge"]
+        self.assertEqual(n["username"], "old.brand")  # not the 1-day-old one, not a poor fit
+        self.assertEqual(self.c.put("/api/agents/brands/c2/outcome", json={"outcome": "later"}).status_code, 200)
+        self.assertIsNone(self.c.get("/api/agents/nudge").get_json()["nudge"])  # snoozed 3 days
+        acc = store.load_account("1789")
+        self.assertEqual(agents.nudge(acc, now + 4 * 86400)["chat_id"], "c2")  # back after the snooze
+        r = self.c.put("/api/agents/brands/c2/outcome", json={"outcome": "talking"}).get_json()
+        self.assertEqual((r["request"]["status"], r["counts"]["talking"]), ("interested", 1))
+        self.assertIsNone(agents.nudge(acc, now + 86400))
+        self.assertEqual(agents.nudge(acc, now + 8 * 86400)["chat_id"], "c2")  # "still talking" asks again a week later
+        r = self.c.put("/api/agents/brands/c2/outcome", json={"outcome": "yes"}).get_json()
+        self.assertEqual((r["request"]["status"], r["counts"]), ("done", {"yes": 1, "talking": 0, "no": 0}))
+        self.assertIsNone(agents.nudge(acc, now + 30 * 86400 - 86400 * 29 + 86400))  # c1 is only 2 days old then
+        self.assertEqual(self.c.put("/api/agents/brands/c2/outcome", json={"outcome": "maybe"}).status_code, 404)
+        self.assertEqual(self.c.get("/api/agents").get_json()["outcomes"]["yes"], 1)
+
     def test_logged_out_account_stops(self):
         self.login()
         self.put_rule("555")
