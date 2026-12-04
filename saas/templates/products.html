@@ -94,6 +94,14 @@
   @media (max-width:700px) { .prod .nums { grid-column:1 / -1; } .prod .nums div { flex:1; min-width:0; } .kpis .n { font-size:24px; } }
   .bad { outline:2px solid var(--coral, #FF5B3A) !important; outline-offset:1px; border-radius:10px; }
   #eMsg { color:#E5484D; font-weight:600; }
+  @media (max-width:860px) { .savebar { bottom:calc(68px + env(safe-area-inset-bottom)); } }
+  .prod .moreb { display:none; }
+  .prod .pxtra { display:contents; }
+  @media (max-width:700px) {
+    .prod .moreb { display:inline-flex; }
+    .prod .pxtra { display:none; }
+    .prod.open .pxtra { display:contents; }
+  }
 </style>
 {% endblock %}
 {% block content %}
@@ -256,9 +264,10 @@ function drawProds() {
       <div class="nums"><div><span>Price</span><b>₹${fmt(p.price)}</b></div><div><span>Sales</span><b>${fmt(p.sales || 0)}</b></div><div class="rev"><span>Revenue</span><b>₹${fmt(p.revenue || 0)}</b></div></div>
       <div class="acts"><button class="btn sm" type="button" data-copy="${esc(p.url)}">Copy link</button><a class="btn ghost sm" href="${esc(p.url)}" target="_blank" rel="noopener">Open</a>
         <button class="btn ghost sm" type="button" data-edit="${esc(p.id)}">Edit</button>
-        <button class="btn ghost sm" type="button" data-dup="${esc(p.id)}" title="Make a hidden copy">Duplicate</button>
+        <button class="btn ghost sm moreb" type="button" data-moreacts aria-label="More actions" aria-expanded="false">⋯</button>
+        <span class="pxtra"><button class="btn ghost sm" type="button" data-dup="${esc(p.id)}" title="Make a hidden copy">Duplicate</button>
         <button class="btn ghost sm" type="button" data-addpage="${esc(p.id)}" title="Add a card for it to your link in bio">＋ Link in bio</button>
-        <button class="btn danger sm" type="button" data-del="${esc(p.id)}">Delete</button></div></div>`).join("")
+        <button class="btn danger sm" type="button" data-del="${esc(p.id)}">Delete</button></span></div></div>`).join("")
     : `<div class="empty">No products yet. Click <b>＋ New product</b> to sell a file, locked content, an event ticket or 1:1 calls.</div>`;
   $("sales").innerHTML = S.sales.length ? `<thead><tr><th>Date</th><th>Product</th><th>Buyer</th><th class="n">Price</th><th class="n">You get</th></tr></thead><tbody>${S.sales.map(x =>
       `<tr><td>${esc(day(x.paid_at))}</td><td>${esc(x.title)}${x.when ? `<div class="meta">${new Date(x.when * 1000).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"})}</div>` : ""}</td><td>${esc(x.name ? x.name + " · " : "")}${esc(x.email)}${x.phone ? `<div class="meta">${esc(x.phone)}</div>` : ""}${x.coupon ? `<div class="meta">coupon ${esc(x.coupon)}</div>` : ""}</td><td class="n">₹${fmt(x.price)}</td><td class="n">${x.bump_of ? `<span class="meta">add-on · in the sale above</span>` : `<b>₹${fmt(x.creator_gets)}</b>`}${x.currency === "USD" ? `<div class="meta">paid in US$</div>` : ""}</td></tr>`).join("")}</tbody>`
@@ -442,6 +451,8 @@ $("eForm").onsubmit = async (e) => {
 };
 document.addEventListener("click", async (e) => {
   const c = e.target.closest("[data-copy]");
+  const mo = e.target.closest("[data-moreacts]");
+  if (mo) { const row = mo.closest(".prod"); row.classList.toggle("open"); mo.setAttribute("aria-expanded", row.classList.contains("open")); return; }
   if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); toast("Link copied ✓"); } catch { prompt("Copy this link:", c.dataset.copy); } return; }
   const du = e.target.closest("[data-dup]");
   if (du) { try { await api(`/api/shop/products/${du.dataset.dup}/duplicate`, {method: "POST", body: "{}"}); toast("Copied ✓ The copy is hidden until you switch it on."); load(); } catch (err) { toast(err.message); } return; }
