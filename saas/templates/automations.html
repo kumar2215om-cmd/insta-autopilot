@@ -86,6 +86,14 @@
   .acct .swlink { border:0; background:none; padding:0; font:500 13px var(--text); color:var(--mute); text-decoration:underline; cursor:pointer; }
   .acct .swlink:hover { color:var(--ink); }
   .swdlg { max-width:420px; }
+  .cpdlg { max-width:560px; }
+  .cpdlg .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; max-height:52vh; overflow-y:auto; }
+  .cpdlg .grid button { display:block; padding:0; border:2px solid transparent; border-radius:12px; overflow:hidden; aspect-ratio:9/12; background:var(--accent-soft); cursor:pointer; position:relative; }
+  .cpdlg .grid button img { width:100%; height:100%; object-fit:cover; border-radius:0; display:block; }
+  .cpdlg .grid button:hover { border-color:#2E3BFF; }
+  .cpdlg .grid button.taken { opacity:.45; }
+  .cpdlg .grid button span { position:absolute; left:4px; right:4px; bottom:4px; font-size:10.5px; background:rgba(17,19,24,.75); color:#fff; border-radius:6px; padding:2px 4px; }
+  .cpdlg .opt { display:flex; gap:10px; align-items:center; text-align:left; }
   .swdlg .wb { display:grid; gap:6px; }
   .swdlg .wb button { display:flex; align-items:center; gap:12px; width:100%; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--card);
                       font:600 15px var(--text); color:var(--ink); cursor:pointer; text-align:left; }
@@ -234,6 +242,10 @@
     <button class="btn ghost" type="button" id="wizBack">Back</button><button class="btn" type="button" id="wizNext">Next</button></div>
 </dialog>
 
+<dialog class="wiz swdlg cpdlg" id="cpDlg" aria-labelledby="cpTitle">
+  <div class="wh"><b id="cpTitle">Copy to another account</b><button class="x" type="button" data-cpclose aria-label="Close">×</button></div>
+  <div class="wb" id="cpBody"></div>
+</dialog>
 <dialog class="wiz swdlg" id="swDlg" aria-labelledby="swTitle">
   <div class="wh"><b id="swTitle">Switch account</b><button class="x" type="button" id="swClose" aria-label="Close">×</button></div>
   <div class="wb" id="swList"></div>
@@ -401,7 +413,7 @@ document.addEventListener("click", async (e) => {
       if (a.dataset.act === "insights") return openInsights(key);
       if (a.dataset.act === "edit") return openWizard({key});
       if (a.dataset.act === "dup") return openWizard({key, duplicate: true});
-      if (a.dataset.act === "copyto") { openWizard({key, duplicate: true}); $("swTitle").textContent = "Copy to which account?"; return openSwitch(); }
+      if (a.dataset.act === "copyto") return openCopy(key);
       if (a.dataset.act === "rename") { const name = prompt("Name this automation", r.label || ""); if (name === null) return; await saveRule(key, {...r, label: name}); toast("Renamed"); }
       if (a.dataset.act === "toggle") { await saveRule(key, {...r, enabled: r.enabled === false}); toast(r.enabled === false ? "Resumed" : "Paused"); }
       if (a.dataset.act === "replies") { await saveRule(key, {...r, replies_on: r.replies_on === false}); toast(r.replies_on === false ? "Comment replies on" : "Comment replies off"); }
@@ -959,6 +971,46 @@ $("refresh").onclick = async () => {
   b.disabled = false; b.classList.remove("busy"); b.textContent = "↻ Refresh posts";
   toast(`Posts updated · ${media.length} loaded`);
 };
+
+/* ---------- copy an automation to another of your accounts, without leaving this one ---------- */
+let cp = null;
+const AV = (a) => a.pic ? `<img src="${esc(a.pic)}" alt="">` : `<span class="av" aria-hidden="true"></span>`;
+function openCopy(key) {
+  cp = {key, to: null};
+  $("cpTitle").textContent = "Copy to which account?";
+  $("cpBody").innerHTML = LINKED.map(a => `<button type="button" data-cpto="${esc(a.id)}">${AV(a)}@${esc(a.username)}</button>`).join("")
+    + `<p class="muted small" style="margin:4px 2px 0">You stay on @${esc(ME.username)}. The copy is saved on the other account.</p>`;
+  $("cpDlg").showModal();
+}
+async function copyTo(targetKey, replace) {
+  try {
+    const r = await api(`/api/rules/${encodeURIComponent(cp.key)}/copy-to`, {method: "POST", body: JSON.stringify({to: cp.to.id, target_key: targetKey, replace: !!replace})});
+    $("cpDlg").close(); toast(`Copied to @${r.username} ✓`);
+  } catch (err) {
+    if (/already has an automation/.test(err.message) && confirm(err.message.replace("Pick another post.", "Replace it with this one?"))) return copyTo(targetKey, true);
+    toast(err.message);
+  }
+}
+async function pickWhere(acc) {
+  cp.to = acc;
+  const src = rules.reels[cp.key] || {}, t = triggerOf(cp.key, src);
+  if (!/^\d+$/.test(cp.key)) return copyTo(cp.key);  // keyword, any post, next post, stories, Live: same kind there
+  $("cpTitle").textContent = `Use it on which post of @${acc.username}?`;
+  const kw = (src.keywords || [])[0];
+  $("cpBody").innerHTML = `<button type="button" class="opt" data-cpkey="next">⏭ <span><b>Your next post or reel</b><br><span class="muted small">Starts working on the next one you publish</span></span></button>
+    ${kw ? `<button type="button" class="opt" data-cpkey="kw:${esc(kw.toLowerCase().replace(/[^a-z0-9_]/g, ""))}">🔑 <span><b>Any post, keyword ${esc(kw)}</b><br><span class="muted small">Works on every post and in DMs</span></span></button>` : ""}
+    <div class="grid" id="cpGrid"><p class="muted small">Loading @${esc(acc.username)}'s posts…</p></div>`;
+  try {
+    const d = await api(`/api/accounts/${encodeURIComponent(acc.id)}/reels`);
+    $("cpGrid").innerHTML = (d.reels || []).length ? d.reels.map(m => `<button type="button" data-cpkey="${esc(m.id)}" title="${esc(short(m.caption || "", 80))}">${thumbOf(m) ? `<img src="${esc(thumbOf(m))}" alt="" loading="lazy">` : ""}<span>${esc(short(m.caption || "Post", 22))}</span></button>`).join("")
+      : `<p class="muted small">No posts found on @${esc(acc.username)}.</p>`;
+  } catch (err) { $("cpGrid").innerHTML = `<p class="muted small">${esc(err.message)}</p>`; }
+}
+$("cpDlg").addEventListener("click", (e) => {
+  if (e.target === $("cpDlg") || e.target.closest("[data-cpclose]")) return $("cpDlg").close();
+  const a = e.target.closest("[data-cpto]"); if (a) return pickWhere(LINKED.find(x => x.id === a.dataset.cpto));
+  const k = e.target.closest("[data-cpkey]"); if (k) return copyTo(k.dataset.cpkey);
+});
 
 (async () => {
   loadBanners(); loadRetry(); loadSummary();

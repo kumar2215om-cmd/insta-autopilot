@@ -1737,6 +1737,28 @@ class SaasTest(unittest.TestCase):
         self.assertEqual(r["rules"]["reels"]["777"]["dm"], "Prompts https://p.com")
         self.assertEqual(self.c.post("/api/rules/999/copy", json={"targets": ["1"]}).status_code, 404)
 
+    def test_copy_automation_to_other_account(self):
+        """⋮ Copy to another account saves it there and keeps you on the account you're on."""
+        self.login()  # @creator (1789)
+        self.ig.me = {"id": "asid3", "user_id": "3003", "username": "second.page", "name": "S", "profile_picture_url": "", "followers_count": 5}
+        self.connect_ig()
+        self.c.post("/api/switch", json={"id": "1789"})
+        self.put_rule("555", keywords=["PROMPTS"], dm="Prompts https://p.com", opening_dm="Hey!")
+        store.set_json(store.account_key("3003", "stats"), {"reels": [{"id": "9001", "caption": "Second page reel"}]})
+        self.assertEqual(self.c.get("/api/accounts/3003/reels").get_json()["reels"][0]["id"], "9001")
+        r = self.c.post("/api/rules/555/copy-to", json={"to": "3003", "target_key": "9001"}).get_json()
+        self.assertEqual((r["username"], r["key"]), ("second.page", "9001"))
+        copied = store.load_rules("3003")["reels"]["9001"]
+        self.assertEqual((copied["dm"], copied["opening_dm"], copied["keywords"]), ("Prompts https://p.com", "Hey!", ["PROMPTS"]))
+        self.assertEqual(self.c.get("/api/me").get_json()["account"]["username"], "creator")  # still here
+        self.assertEqual(self.c.post("/api/rules/555/copy-to", json={"to": "3003", "target_key": "9001"}).status_code, 409)
+        self.assertEqual(self.c.post("/api/rules/555/copy-to", json={"to": "3003", "target_key": "9001", "replace": True}).status_code, 200)
+        self.assertEqual(self.c.post("/api/rules/555/copy-to", json={"to": "3003", "target_key": "next"}).get_json()["key"], "next")
+        self.assertTrue(store.load_rules("3003")["reels"]["next"]["since"])
+        self.assertEqual(self.c.post("/api/rules/555/copy-to", json={"to": "9999", "target_key": "1"}).status_code, 403)  # not yours
+        self.assertEqual(self.c.get("/api/accounts/9999/reels").status_code, 403)
+        self.assertEqual(self.c.post("/api/rules/404/copy-to", json={"to": "3003"}).status_code, 404)
+
     def test_multiple_accounts(self):
         self.login()  # @creator (1789)
         self.ig.me = {"id": "asid3", "user_id": "3003", "username": "second.page", "name": "S", "profile_picture_url": "", "followers_count": 5}
