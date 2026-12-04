@@ -865,7 +865,8 @@ def dashboard():
 
 @app.get("/app/automations")
 def automations_page():
-    return render_app("automations.html", "automations")
+    # ?embed=schedule: only the Auto DM popup, opened from the Schedule posts page inside a frame
+    return render_app("automations.html", "automations", embed=request.args.get("embed") == "schedule")
 
 
 @app.get("/app/links")

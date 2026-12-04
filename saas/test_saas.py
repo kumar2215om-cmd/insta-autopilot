@@ -1762,7 +1762,9 @@ class SaasTest(unittest.TestCase):
                                               "blob": f"https://b.private.blob.vercel-storage.com/{fid}", "created": 1})
             return f"/f/{fid}/{name}"
         later = int(time.time()) + 3600
-        dm = {"on": True, "keywords": ["GUIDE"], "comment_reply": "Check DMs", "dm": "Here https://g.com"}
+        dm = {"on": True, "keywords": ["GUIDE"], "comment_reply": "Check DMs", "dm": "Here https://g.com", "opening_dm": "Hey {username}!",
+              "dm_button_text": "One", "dm_button_url": "https://a.com", "dm_buttons_more": [{"text": "Two", "url": "https://b.com"}],
+              "button_text": "Send it", "ask_email": True, "email_dm": "Your email?", "once_per_person": True, "tags": "launch", "evil": "x"}
         bad = [({"kind": "carousel", "photos": [photo("aaaaaa1")], "at": later}, "2 to 10"),
                ({"kind": "photo", "photos": [photo("bbbbbb1", "p.png")], "at": later}, "JPEG"),
                ({"kind": "photo", "photos": ["/f/nope12/x.jpg"], "at": later}, "missing"),
@@ -1795,6 +1797,10 @@ class SaasTest(unittest.TestCase):
         self.assertIn({"creation_id": "x"}, [c[2] for c in self.ig.calls if c[1].endswith("/me/media_publish")])
         rule = self.c.get("/api/rules").get_json()["reels"]["18000001"]  # Auto DM is on the new post
         self.assertEqual((rule["keywords"], rule["dm"], rule["label"]), (["GUIDE"], "Here https://g.com", "Edited"))
+        self.assertEqual((rule["opening_dm"], rule["button_text"], rule["ask_email"], rule["once_per_person"], rule["tags"]),
+                         ("Hey {username}!", "Send it", True, True, "launch"))  # every Auto DM option carries over
+        self.assertEqual(rule["dm_buttons_more"], [{"text": "Two", "url": "https://b.com"}])
+        self.assertNotIn("evil", store.get_json(f"s:post:{post['id']}")["auto_dm"])
         self.assertEqual(self.c.put(f"/api/schedule/{post['id']}", json={}).status_code, 409)  # already out
         published = len([c for c in self.ig.calls if c[1].endswith("/media_publish")])
         scheduler.run_due(store.load_account, saas.publish_auto_dm)
