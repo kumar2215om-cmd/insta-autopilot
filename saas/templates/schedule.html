@@ -27,6 +27,10 @@
   .blk { border:1px solid var(--line); border-radius:14px; padding:14px; display:grid; gap:12px; }
   .blk .hd { display:flex; justify-content:space-between; gap:12px; align-items:center; }
   .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .sub { border-top:1px solid var(--line2); padding-top:12px; display:grid; gap:8px; }
+  .sub .hd { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  .sub textarea, .sub input { width:100%; }
+  [data-for][hidden] { display:none; }
   .tg { width:46px; height:26px; border-radius:99px; border:0; background:var(--line); position:relative; cursor:pointer; flex:none; }
   .tg span { position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:99px; background:#fff; transition:left .15s; }
   .tg[aria-checked="true"] { background:var(--accent); }
@@ -99,17 +103,31 @@
     <div class="hd"><div><b>Auto DM on this post</b><div class="muted small">When someone comments, they get your link in DMs. Starts the moment the post is live.</div></div>
       <button class="tg" type="button" role="switch" aria-checked="true" id="dmOn" aria-label="Auto DM on this post"><span></span></button></div>
     <div id="dmBox" style="display:grid; gap:12px">
+      <div><label class="lbl" for="dmFrom">Start from</label>
+        <select id="dmFrom" style="width:100%"><option value="">Default messages</option></select>
+        <p class="muted small" style="margin:6px 0 0">Pick one of your automations to copy all its settings (menus, follow-ups, tags too).</p></div>
       <div><label class="lbl" for="kw">Comment keywords <span class="muted">(comma separated; empty = any comment)</span></label>
         <input id="kw" type="text" maxlength="300" placeholder="GUIDE, LINK"></div>
-      <div><label class="lbl" for="reply">Public reply to the comment</label>
-        <input id="reply" type="text" maxlength="1000" placeholder="Check your DMs 📩"></div>
-      <div><label class="lbl" for="dm">DM</label>
-        <textarea id="dm" rows="3" maxlength="1000" placeholder="Yeh raha tumhara guide 👇"></textarea></div>
+      <div class="sub"><div class="hd"><b>Public reply to the comment</b><button class="tg" type="button" role="switch" data-sw="replies_on" aria-label="Public reply"><span></span></button></div>
+        <textarea id="reply" rows="3" maxlength="1000" data-for="replies_on" aria-label="Public replies"></textarea>
+        <p class="muted small" data-for="replies_on" style="margin:0">One reply per line; a different one is picked each time.</p></div>
+      <div class="sub"><div class="hd"><b>Opening DM with a button</b><button class="tg" type="button" role="switch" data-sw="opening_on" aria-label="Opening DM"><span></span></button></div>
+        <textarea id="opening" rows="2" maxlength="640" data-for="opening_on" aria-label="Opening DM"></textarea>
+        <input id="openBtn" type="text" maxlength="60" data-for="opening_on" aria-label="Opening button text">
+        <p class="muted small" data-for="opening_on" style="margin:0">They tap the button, then get your link. More people open it this way.</p></div>
+      <div class="sub" id="followSub"><div class="hd"><b>Ask them to follow first</b><button class="tg" type="button" role="switch" data-sw="require_follow" aria-label="Follow first"><span></span></button></div>
+        <textarea id="followDm" rows="2" maxlength="640" data-for="require_follow" aria-label="Follow message"></textarea></div>
+      <div class="sub"><div class="hd"><b>Ask for their email</b><button class="tg" type="button" role="switch" data-sw="ask_email" aria-label="Ask email"><span></span></button></div>
+        <textarea id="emailDm" rows="2" maxlength="640" data-for="ask_email" aria-label="Email message"></textarea></div>
+      <div class="sub"><div class="hd"><b>Ask for their WhatsApp number</b><button class="tg" type="button" role="switch" data-sw="ask_phone" aria-label="Ask WhatsApp"><span></span></button></div>
+        <textarea id="phoneDm" rows="2" maxlength="640" data-for="ask_phone" aria-label="WhatsApp message"></textarea></div>
+      <div><label class="lbl" for="dm">The DM with your link</label>
+        <textarea id="dm" rows="3" maxlength="1000"></textarea></div>
       <div class="two">
-        <div><label class="lbl" for="btnText">Button text</label><input id="btnText" type="text" maxlength="20" placeholder="Get the guide"></div>
-        <div><label class="lbl" for="btnUrl">Button link</label><input id="btnUrl" type="url" maxlength="500" placeholder="https://"></div>
+        <div><label class="lbl" for="btnText">Button text</label><input id="btnText" type="text" maxlength="60"></div>
+        <div><label class="lbl" for="btnUrl">Button link</label><input id="btnUrl" type="url" maxlength="500" placeholder="https://your-link.com"></div>
       </div>
-      <label class="small" style="display:flex; gap:8px; align-items:center"><input type="checkbox" id="follow"> Ask them to follow first</label>
+      <div class="sub"><div class="hd"><b>Only once per person</b><button class="tg" type="button" role="switch" data-sw="once_per_person" aria-label="Only once per person"><span></span></button></div></div>
     </div>
   </div>
 
@@ -239,14 +257,60 @@ function capCount() {
   c.classList.toggle("over", n > 2200 || h > 30);
 }
 $("caption").oninput = capCount;
+const DEF = {
+  replies: ["Thanks! Check your DMs 📩", "Bhej diya! Inbox check karo 📥", "Done ✅ DM check karo"].join("\n"),
+  opening_dm: "Hey {username}! 👋 Comment karne ke liye thanks. Neeche button dabao, link bhejta hoon ✨", button_text: "Send me the link",
+  follow_dm: "Almost there! 👀 Profile pe jaake Follow karo, phir link milega 😊",
+  email_dm: "Ek last step ✉️ Apna email reply karo, turant bhej dunga.",
+  phone_dm: "Almost done 📱 Apna WhatsApp number reply karo, turant bhej dunga.",
+  dm: "Hi {username}! Yeh raha tumhara link 👇", dm_button_text: "Open link"};
+const SW_KEYS = ["replies_on", "opening_on", "require_follow", "ask_email", "ask_phone", "once_per_person"];
+let dmBase = {};  // everything from a copied automation (menus, follow-ups, tags…) that this form doesn't show
+const sw = (k) => document.querySelector(`[data-sw="${k}"]`);
+function setSw(k, on) { sw(k).setAttribute("aria-checked", !!on); document.querySelectorAll(`[data-for="${k}"]`).forEach(el => el.hidden = !on); }
+document.querySelectorAll("[data-sw]").forEach(b => b.onclick = () => setSw(b.dataset.sw, b.getAttribute("aria-checked") !== "true"));
+if (!can("follow_gate")) $("followSub").hidden = true;
+function fillDm(r) {
+  r = r || {};
+  dmBase = {...r};
+  $("kw").value = (r.keywords || []).join(", ");
+  $("reply").value = r.comment_reply || DEF.replies;
+  $("opening").value = r.opening_dm || DEF.opening_dm; $("openBtn").value = r.button_text || DEF.button_text;
+  $("followDm").value = r.follow_dm || DEF.follow_dm; $("emailDm").value = r.email_dm || DEF.email_dm; $("phoneDm").value = r.phone_dm || DEF.phone_dm;
+  $("dm").value = r.dm || DEF.dm; $("btnText").value = r.dm_button_text || DEF.dm_button_text; $("btnUrl").value = r.dm_button_url || "";
+  setSw("replies_on", r.replies_on !== false); setSw("opening_on", r.dm ? !!r.opening_dm : true);
+  setSw("require_follow", !!r.require_follow && can("follow_gate")); setSw("ask_email", !!r.ask_email); setSw("ask_phone", !!r.ask_phone);
+  setSw("once_per_person", !!r.once_per_person);
+}
+function readDm() {
+  const on = (k) => sw(k).getAttribute("aria-checked") === "true";
+  const out = {...dmBase, on: $("dmOn").getAttribute("aria-checked") === "true",
+    keywords: $("kw").value.split(",").map(x => x.trim()).filter(Boolean),
+    replies_on: on("replies_on"), comment_reply: $("reply").value,
+    opening_dm: on("opening_on") ? $("opening").value : "", button_text: on("opening_on") ? $("openBtn").value : "",
+    require_follow: on("require_follow"), follow_dm: $("followDm").value,
+    ask_email: on("ask_email"), email_dm: $("emailDm").value, ask_phone: on("ask_phone"), phone_dm: $("phoneDm").value,
+    once_per_person: on("once_per_person"), dm: $("dm").value,
+    dm_button_text: $("btnUrl").value.trim() ? $("btnText").value : "", dm_button_url: $("btnUrl").value.trim()};
+  delete out.enabled; delete out.since; delete out.auto; delete out.label;
+  return out;
+}
+let RULES = {};
+async function loadRules() {
+  try {
+    RULES = (await api("/api/rules")).reels || {};
+    const opts = Object.entries(RULES).filter(([k, r]) => r.dm && !k.startsWith("story:"))
+      .map(([k, r]) => `<option value="${esc(k)}">${esc((r.label || (r.keywords || []).join(", ") || "Automation").slice(0, 70))}</option>`);
+    $("dmFrom").innerHTML = `<option value="">Default messages</option>` + opts.join("");
+  } catch (err) {}
+}
+$("dmFrom").onchange = () => { const k = $("dmFrom").value; fillDm(k ? RULES[k] : null); if (k) toast("Copied from your automation ✓"); };
 $("dmOn").onclick = () => { const on = $("dmOn").getAttribute("aria-checked") !== "true"; $("dmOn").setAttribute("aria-checked", on); $("dmBox").hidden = !on; };
 
 function body(now) {
   return {kind, caption: $("caption").value, at: $("at").value ? Math.round(new Date($("at").value).getTime() / 1000) : 0, now: !!now,
           photos: photos.map(p => p.url).filter(Boolean), video: video && video.id,
-          auto_dm: {on: $("dmOn").getAttribute("aria-checked") === "true", keywords: $("kw").value.split(",").map(s => s.trim()).filter(Boolean),
-                    comment_reply: $("reply").value, dm: $("dm").value, dm_button_text: $("btnText").value, dm_button_url: $("btnUrl").value,
-                    require_follow: $("follow").checked}};
+          auto_dm: readDm()};
 }
 function check(now) {
   if (photos.some(p => p.uploading) || (video && video.pct < 100)) return "Wait for the upload to finish.";
@@ -258,6 +322,7 @@ function check(now) {
     if (new Date($("at").value).getTime() < Date.now() + 60000) return "Pick a time at least a minute from now, or tap Post now.";
   }
   if ($("dmOn").getAttribute("aria-checked") === "true" && !$("dm").value.trim()) return "Write the Auto DM, or turn Auto DM off.";
+  if ($("dmOn").getAttribute("aria-checked") === "true" && $("btnText").value.trim() && !$("btnUrl").value.trim()) return "Add the button link (or clear the button text).";
   return "";
 }
 async function submit(now) {
@@ -284,7 +349,7 @@ $("nowBtn").onclick = () => submit(true);
 
 function resetForm(keepMsg) {
   editing = null; photos = []; video = null;
-  $("caption").value = ""; $("kw").value = ""; $("reply").value = ""; $("dm").value = ""; $("btnText").value = ""; $("btnUrl").value = ""; $("follow").checked = false;
+  $("caption").value = ""; fillDm(null); $("dmFrom").value = "";
   $("dmOn").setAttribute("aria-checked", "true"); $("dmBox").hidden = false;
   const t = new Date(Date.now() + 3600e3); t.setMinutes(0, 0, 0); $("at").value = localInput(t / 1000);
   $("formTitle").textContent = "New post"; $("saveBtn").textContent = "Schedule"; $("cancelEdit").hidden = true;
@@ -299,8 +364,7 @@ function edit(p) {
   $("caption").value = p.caption || ""; $("at").value = localInput(p.at);
   const a = p.auto_dm;
   $("dmOn").setAttribute("aria-checked", !!a); $("dmBox").hidden = !a;
-  $("kw").value = a ? a.keywords.join(", ") : ""; $("reply").value = a ? a.comment_reply : ""; $("dm").value = a ? a.dm : "";
-  $("btnText").value = a ? a.dm_button_text : ""; $("btnUrl").value = a ? a.dm_button_url : ""; $("follow").checked = !!(a && a.require_follow);
+  fillDm(a); $("dmFrom").value = "";
   $("formTitle").textContent = "Edit scheduled post"; $("saveBtn").textContent = "Save changes"; $("cancelEdit").hidden = false; $("formMsg").textContent = "";
   setKind(p.kind); capCount();
   $("compose").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
@@ -368,6 +432,7 @@ $("list").addEventListener("click", async (e) => {
   loadBanners();
   $("tz").textContent = "Your time (" + Intl.DateTimeFormat().resolvedOptions().timeZone + ")";
   resetForm();
+  loadRules();
   // from Content plan → "Schedule": caption and keyword come along
   try {
     const carry = JSON.parse(sessionStorage.getItem("ri_schedule") || "null");

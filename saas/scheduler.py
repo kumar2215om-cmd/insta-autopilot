@@ -121,25 +121,35 @@ def _progress(p):
 
 # ---------- creating and editing ----------
 
+# Every Auto DM rule field (save_rule checks each one again when the post goes live)
+RULE_FIELDS = ("keywords", "comment_reply", "opening_dm", "opening_dm_b", "button_text", "require_follow", "follow_dm",
+               "followed_button_text", "dm", "dm_button_text", "dm_button_url", "dm_buttons_more", "replies_on", "exclude", "menu",
+               "track_links", "once_per_person", "delay_min", "tags", "ask_email", "email_dm", "email_required", "ask_phone",
+               "phone_dm", "phone_required", "followup_on", "followup_hours", "followup_dm", "followup_button", "followup_url",
+               "comments")
+
+
 def _clean_auto_dm(d):
-    """The Auto DM to set up on the post once it's live, or None. Same fields as an Auto DM rule."""
+    """The Auto DM to set up on the post once it's live (same fields as an Auto DM rule), or None."""
     if not isinstance(d, dict) or not d.get("on"):
         return None
-    keywords = [str(k).strip()[:40] for k in (d.get("keywords") or []) if str(k).strip()][:20]
-    dm = str(d.get("dm", "")).strip()[:1000]
-    if not dm:
+    out = {"on": True}
+    for k in RULE_FIELDS:
+        v = d.get(k)
+        if isinstance(v, str):
+            out[k] = v.strip()[:1000]
+        elif isinstance(v, bool) or isinstance(v, int):
+            out[k] = v
+        elif isinstance(v, list):
+            out[k] = v[:20]
+    out["keywords"] = [str(k).strip()[:40] for k in out.get("keywords") or [] if str(k).strip()][:20]
+    if not out.get("dm"):
         raise PostError("Auto DM: write the DM (your message and link), or turn Auto DM off.")
-    out = {"on": True, "keywords": keywords, "dm": dm,
-           "comment_reply": str(d.get("comment_reply", "")).strip()[:1000],
-           "dm_button_text": str(d.get("dm_button_text", "")).strip()[:engine.BUTTON_MAX],
-           "dm_button_url": str(d.get("dm_button_url", "")).strip()[:500],
-           "opening_dm": str(d.get("opening_dm", "")).strip()[:640],
-           "button_text": str(d.get("button_text", "")).strip()[:engine.BUTTON_MAX],
-           "require_follow": bool(d.get("require_follow")),
-           "follow_dm": str(d.get("follow_dm", "")).strip()[:640],
-           "ask_email": bool(d.get("ask_email"))}
-    if out["dm_button_url"] and not re.match(r"https?://", out["dm_button_url"]):
-        out["dm_button_url"] = "https://" + out["dm_button_url"]
+    url = out.get("dm_button_url", "")
+    if url and not re.match(r"https?://", url):
+        out["dm_button_url"] = "https://" + url
+    if len(json.dumps(out)) > 20000:
+        raise PostError("Auto DM is too long.")
     return out
 
 
@@ -453,8 +463,5 @@ def retry(acc, p):
 
 def rule_for(p):
     """The Auto DM rule (same shape the Auto DM editor sends) for a post that just went live."""
-    d = p["auto_dm"]
-    return {"enabled": True, "keywords": d["keywords"], "comment_reply": d["comment_reply"], "dm": d["dm"],
-            "dm_button_text": d["dm_button_text"], "dm_button_url": d["dm_button_url"], "opening_dm": d["opening_dm"],
-            "button_text": d["button_text"], "require_follow": d["require_follow"], "follow_dm": d["follow_dm"],
-            "ask_email": d["ask_email"], "label": (p.get("caption") or "Scheduled post").split("\n")[0][:80]}
+    rule = {k: v for k, v in p["auto_dm"].items() if k in RULE_FIELDS}
+    return {**rule, "enabled": True, "label": (p.get("caption") or "Scheduled post").split("\n")[0][:80]}
