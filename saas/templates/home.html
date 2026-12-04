@@ -59,9 +59,18 @@
   .today .n { font:800 26px var(--display); letter-spacing:-.02em; margin-top:2px; }
   .today .d { font-size:12px; color:var(--mute); }
   @media (max-width: 760px) { .today { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  .nudge { border:1.5px solid #C9CDFF; background:linear-gradient(180deg, #EEF0FF, #fff); position:relative; }
+  .nudge .eyebrow { font:600 12px var(--mono); color:var(--accent-ink); letter-spacing:.06em; text-transform:uppercase; }
+  .nudge h2 { margin:6px 0 2px; font-size:19px; }
+  .nudge .ctx { color:var(--mute); font-size:13.5px; margin:0 0 12px; }
+  .nudge .ans { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+  .nudge .ans .btn { justify-content:center; }
+  .nudge .x { position:absolute; top:10px; right:10px; width:34px; height:34px; border:0; background:none; border-radius:10px; font-size:18px; color:var(--mute); cursor:pointer; }
+  .nudge .x:hover { background:var(--line2); color:var(--ink); }
 </style>
 {% endblock %}
 {% block content %}
+<section class="card nudge" id="nudge" hidden aria-live="polite"></section>
 <section class="card ask" id="ask">
   <div class="row"><h2 style="margin-right:auto">✨ What should we work on?</h2><span class="muted small" id="askLeft"></span>
     <button class="btn ghost sm" type="button" id="askNew" hidden>New chat</button></div>
@@ -272,6 +281,25 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#askNew")) drawChat(await api("/api/assistant/reset", {method: "POST", body: "{}"}));
 });
 {% if not acc.demo %}loadHome().catch(() => {}); api("/api/assistant").then(drawChat).catch(() => {});{% else %}$("ask").hidden = true;{% endif %}
+async function loadNudge() {
+  const {nudge: n} = await api("/api/agents/nudge"), box = $("nudge");
+  if (!n) { box.hidden = true; return; }
+  const ago = Math.max(1, Math.round((Date.now() / 1000 - n.created) / 86400));
+  const bits = [n.brand, n.budget, n.deliverables].filter(Boolean).map(esc).join(" · ");
+  box.innerHTML = `<button class="x" type="button" data-out="later" aria-label="Ask me later">✕</button>
+    <div class="eyebrow">🤝 Brand Collab Agent</div>
+    <h2>${n.outcome === "talking" ? "Any update on" : "Did the collab with"} @${esc(n.username || "this brand")} ${n.outcome === "talking" ? "?" : "happen?"}</h2>
+    <p class="ctx">${bits ? bits + " · " : ""}they messaged ${ago} day${ago === 1 ? "" : "s"} ago</p>
+    <div class="ans"><button class="btn ghost" type="button" data-out="yes">✅ Yes</button><button class="btn ghost" type="button" data-out="talking">💬 Still talking</button><button class="btn ghost" type="button" data-out="no">❌ No</button></div>`;
+  box.dataset.chat = n.chat_id; box.hidden = false;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("#nudge [data-out]"); if (!b) return;
+  try { const r = await api(`/api/agents/brands/${encodeURIComponent($("nudge").dataset.chat)}/outcome`, {method: "PUT", body: JSON.stringify({outcome: b.dataset.out})});
+    toast({yes: `🎉 Nice! ${r.counts.yes} brand deal${r.counts.yes === 1 ? "" : "s"} closed so far`, talking: "Okay, I'll ask again in a week", no: "Noted. On to the next one 💪", later: "I'll ask again in 3 days"}[b.dataset.out]);
+    loadNudge(); } catch (err) { toast(err.message); }
+});
+{% if not acc.demo %}loadNudge().catch(() => {});{% endif %}
 loadTiles(); loadAutos(); loadBest(); loadFeed(); loadWeek(); loadOnboarding();
 setInterval(() => { if (!document.hidden) { loadFeed(); loadTiles(); } }, 15000);
 </script>

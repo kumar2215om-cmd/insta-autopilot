@@ -167,6 +167,48 @@ def set_status(acc, chat_id, status):
     return r
 
 
+OUTCOMES = {"yes": "done", "talking": "interested", "no": "declined"}  # answer → list status
+NUDGE_AFTER = 5 * 86400  # ask "did it happen?" this long after the brand first wrote
+TALKING_AGAIN = 7 * 86400  # "still talking" asks again a week later
+LATER = 3 * 86400  # ✕ "ask me later"
+
+
+def set_outcome(acc, chat_id, outcome, now=None):
+    """The creator's answer to "Did the collab happen?": yes / talking / no, or later (ask again in 3 days)."""
+    raw = store.redis("HGET", _brands_key(acc["id"]), chat_id)
+    if not raw or outcome not in (*OUTCOMES, "later"):
+        return None
+    r, now = json.loads(raw), int(now or time.time())
+    if outcome == "later":
+        r["snooze"] = now + LATER
+    else:
+        r.update(outcome=outcome, outcome_at=now, status=OUTCOMES[outcome])
+        r.pop("snooze", None)
+    store.redis("HSET", _brands_key(acc["id"]), chat_id, json.dumps(r))
+    return r
+
+
+def nudge(acc, now=None):
+    """The one brand request to ask about now ("Did the collab with @x happen?"), oldest first, or None."""
+    now = now or time.time()
+    def due(r):
+        if r.get("status") == "declined" or r.get("snooze", 0) > now or r.get("outcome") in ("yes", "no"):
+            return False
+        if r.get("outcome") == "talking":
+            return r.get("outcome_at", 0) < now - TALKING_AGAIN
+        return r.get("created", now) < now - NUDGE_AFTER and r.get("fit") != "poor"
+    rows = sorted((r for r in requests(acc) if due(r)), key=lambda r: r.get("created", 0))
+    return rows[0] if rows else None
+
+
+def outcome_counts(acc):
+    out = {"yes": 0, "talking": 0, "no": 0}
+    for r in requests(acc):
+        if r.get("outcome") in out:
+            out[r["outcome"]] += 1
+    return out
+
+
 def check_brand(acc, igsid, username, text, send=None):
     """Looks at a chat when its newest message sounds like a brand offer (or it's already a brand chat).
     Returns the saved request or None. `send(text)` DMs the brand (for the automatic ask)."""
@@ -194,7 +236,8 @@ def check_brand(acc, igsid, username, text, send=None):
         return None
     old = json.loads(existing) if existing else {}
     now = int(time.time())
-    r = {"chat_id": igsid, "username": username or old.get("username", ""), "status": old.get("status", "new"),
+    r = {**{k: old[k] for k in ("outcome", "outcome_at", "snooze") if k in old},
+         "chat_id": igsid, "username": username or old.get("username", ""), "status": old.get("status", "new"),
          "created": old.get("created", now), "updated": now, "asked": old.get("asked", False),
          **{k: str(out.get(k, ""))[:300] for k in ("brand", "offer", "budget", "deliverables", "timeline", "why")},
          "fit": out.get("fit") if out.get("fit") in ("good", "maybe", "poor") else "maybe",
@@ -244,13 +287,16 @@ def brand_digest_html(acc, rows):
                 f'🎬 {e(r.get("deliverables") or "Deliverables not stated yet")} · <b>{FIT_LABEL.get(r.get("fit"), "Maybe")}</b></span>'
                 f'{miss}</td></tr>')
     items = "".join(item(r) for r in rows)
+    due = nudge(acc)
     n = len(rows)
     plural = "s" if n != 1 else ""
     return (f'<h2 style="margin:0 0 6px">{n} new brand collab request{plural} 🤝</h2>'
             f'<p style="margin:0 0 8px;color:#5E6068">For @{e(acc.get("username", ""))}, from your Instagram DMs in the last day.</p>'
             f'<table style="width:100%;border-collapse:collapse">{items}</table>'
             + shop._button(f"{shop._site()}/app/agents#brands", "See all requests")
-            + "<p style=\"color:#5E6068;font-size:13px\">Reply, negotiate or decline in Instagram or the ReplyInbox AI Inbox.</p>")
+            + "<p style=\"color:#5E6068;font-size:13px\">Reply, negotiate or decline in Instagram or the ReplyInbox AI Inbox.</p>"
+            + (f'<p style="font-size:14px">🤝 Did your collab with <b>@{e(due.get("username") or "a brand")}</b> happen? '
+               f'<a href="{shop._site()}/app">Tap Yes, Still talking or No on your Home page</a> to keep track of your deals.</p>' if due else ""))
 
 
 def send_brand_digests(now=None):

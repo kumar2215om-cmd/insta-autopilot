@@ -66,7 +66,8 @@ const HELP = {all: "Everyone: Instagram contacts, link-page signups, buyers, stu
 let seg = ["all", "customers", "instagram", "followers", "subscribers", "carts"].includes(new URLSearchParams(location.search).get("segment")) ? new URLSearchParams(location.search).get("segment") : "all", D = null, timer = null;
 const day = (t) => t ? new Date(t * 1000).toLocaleDateString(undefined, {day: "numeric", month: "short", year: "numeric"}) : "";
 const ago = (t) => { const d = Math.round((Date.now() / 1000 - t) / 3600); return d < 1 ? "just now" : d < 24 ? `${d} h ago` : `${Math.round(d / 24)} d ago`; };
-const params = () => new URLSearchParams({segment: seg, q: $("q").value.trim(), sort: $("sort").value, item: $("item").value, min_spent: $("min").value || "", expiry: $("expiry").value});
+let urlItem = new URLSearchParams(location.search).get("item") || "";  // Store → a product's sales opens its buyers
+const params = () => new URLSearchParams({segment: seg, q: $("q").value.trim(), sort: $("sort").value, item: $("item").value || urlItem, min_spent: $("min").value || "", expiry: $("expiry").value});
 const label = (p) => p.name || (p.username ? "@" + p.username : p.email || p.phone || "Someone");
 const wa = (phone, text) => `https://wa.me/${String(phone).replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}?text=${encodeURIComponent(text)}`;
 async function load() {
@@ -74,8 +75,10 @@ async function load() {
   document.querySelectorAll("[data-seg]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.seg === seg);
     b.textContent = b.textContent.replace(/ \(\d+\)$/, "") + ` (${D.counts[b.dataset.seg] || 0})`; });
   $("segHelp").textContent = HELP[seg]; $("csvLock").innerHTML = lockBadge("cart_tools");
-  const cur = $("item").value;
-  $("item").innerHTML = `<option value="">Anything</option>` + D.items.map(t => `<option ${t === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
+  const cur = $("item").value || urlItem; urlItem = "";
+  if (cur) $("filters").hidden = false;
+  const items = cur && !D.items.includes(cur) ? [cur, ...D.items] : D.items;
+  $("item").innerHTML = `<option value="">Anything</option>` + items.map(t => `<option ${t === cur ? "selected" : ""}>${esc(t)}</option>`).join("");
   $("csv").href = "/api/leads.csv?" + params();
   draw();
 }

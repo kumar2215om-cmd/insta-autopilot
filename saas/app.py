@@ -3846,7 +3846,7 @@ def api_agents():
                    limits={"lead": agents.cap(acc, "lead"), "brand": agents.cap(acc, "brand")}, ai=ai_agent.client() is not None,
                    allowed={"lead": plans.has(acc, "lead_agent"), "brand": plans.has(acc, "brand_agent")},
                    needs={"lead": plans.needs("lead_agent"), "brand": plans.needs("brand_agent")},
-                   leads=agents.leads(acc)[:300], brands=agents.requests(acc), ai_inbox=ai_agent.settings(acc)["enabled"],
+                   leads=agents.leads(acc)[:300], brands=agents.requests(acc), outcomes=agents.outcome_counts(acc), ai_inbox=ai_agent.settings(acc)["enabled"],
                    guard=bool((acc.get("guard") or {}).get("enabled")))
 
 
@@ -3863,6 +3863,22 @@ def api_agents_save():
         return jsonify(error="The AI isn't set up on the server yet (ANTHROPIC_API_KEY)."), 400
     store.save_owner_settings(acc, "agents", data)
     return api_agents()
+
+
+@app.get("/api/agents/nudge")
+def api_brand_nudge():
+    acc = current_account()
+    r = agents.nudge(acc)
+    return jsonify(nudge={k: r.get(k, "") for k in ("chat_id", "username", "brand", "offer", "budget", "deliverables", "created", "outcome")} if r else None)
+
+
+@app.put("/api/agents/brands/<chat_id>/outcome")
+def api_brand_outcome(chat_id):
+    acc = current_account()
+    if acc.get("demo"):
+        return jsonify(error="Not available in the demo."), 403
+    r = agents.set_outcome(acc, chat_id, (request.get_json(force=True) or {}).get("outcome"))
+    return (jsonify(request=r, counts=agents.outcome_counts(acc)), 200) if r else (jsonify(error="Not found."), 404)
 
 
 @app.put("/api/agents/brands/<chat_id>")
