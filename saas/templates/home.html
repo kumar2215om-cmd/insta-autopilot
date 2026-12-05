@@ -228,10 +228,10 @@ async function loadBest() {
 async function loadFeed() {
   const items = await api("/api/activity");
   if (!items.length) return;
-  $("feed").innerHTML = items.slice(0, 15).map(a => `<div class="act"><span class="dot ${a.status !== "ok" ? "error" : ""}"></span><div>
+  $("feed").innerHTML = items.slice(0, 15).map(a => `<div class="act"><span class="dot ${a.status === "error" ? "error" : ""}"></span><div>
     <b>@${esc(a.username || "someone")}</b> ${a.comment && !a.comment.includes("|") ? `“${esc(a.comment)}”` : ""}<br>
-    <span class="muted small">${esc(NAME[a.action] || a.action)} · ${new Date(a.at).toLocaleTimeString()}</span>
-    ${a.status !== "ok" ? `<div class="e">${esc(a.detail)}</div>` : ""}</div></div>`).join("");
+    <span class="muted small">${esc(a.status === "not_sent" ? "commented" : NAME[a.action] || a.action)} · ${new Date(a.at).toLocaleTimeString()}</span>
+    ${a.status === "error" ? `<div class="e">${esc(a.detail)}</div>` : a.status === "not_sent" && a.detail ? `<div class="d">${esc(a.detail)}</div>` : ""}</div></div>`).join("");
 }
 
 document.addEventListener("click", async (e) => {

@@ -4207,9 +4207,13 @@ class ReadableErrorTest(unittest.TestCase):
     def test_meta_errors_become_plain_words(self):
         raw = ('button DM: 400: {"error":{"message":"Service temporarily unavailable","type":"OAuthException","is_transient":false,'
                '"code":2,"error_subcode":1545133,"error_user_title":"\\u0924\\u0941\\u092e","error_user_msg":"x"}}')
-        out = store.readable_error(raw)
-        self.assertIn("message settings", out); self.assertIn("1545133", out)
-        out = store.readable_error('plain DM: 400: {"error":{"message":"Bad","code":100,"error_user_msg":"\\u0928\\u0939\\u0940\\u0902"}}')
-        self.assertEqual(out, "plain DM: 400: नहीं (code 100)")
-        self.assertEqual(store.readable_error("timeout"), "timeout")
-        self.assertEqual(store.readable_error("bad {json"), "bad {json")
+        self.assertEqual(store.readable_error(raw), ("not_sent", "Not sent: their Instagram settings don't accept DMs from you."))
+        st, words = store.readable_error('plain DM: 400: {"error":{"message":"Bad","code":100,"is_transient":true}}')
+        self.assertEqual(st, "error"); self.assertNotIn("{", words); self.assertIn("tried again", words)
+        self.assertEqual(store.readable_error("timeout"), ("error", "timeout"))
+
+    def test_settings_block_is_logged_as_not_sent(self):
+        store.log_activity("rea1", "m", "aditi", "Group", "opening_dm", "error",
+                           'button DM: 400: {"error":{"code":2,"error_subcode":1545133}}')
+        a = store.recent_activity("rea1", 1)[0]
+        self.assertEqual(a["status"], "not_sent"); self.assertNotIn("1545133", a["detail"]); self.assertIn("1545133", a["raw"])
