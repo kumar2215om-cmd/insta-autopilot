@@ -1365,6 +1365,34 @@ class SaasTest(unittest.TestCase):
         self.hook(dm("hello again", mid="m2"))  # only once
         self.assertFalse(any(m["message"] == {"text": "Here https://x.com"} for m in self.ig.messages()[n:]))
 
+    def test_typed_reply_instead_of_tapping_the_button(self):
+        """They answer our button DM with "Hy" instead of tapping: treated as the tap, once; a tap first means no repeat."""
+        self.login()
+        self.put_rule("555", require_follow=True, comment_reply="", dm="Here https://x.com")
+        self.hook(comment("PROMPTS", cid="t1"))
+        self.assertEqual(self.ig.messages()[-1]["recipient"], {"comment_id": "t1"})
+        n = len(self.ig.messages())
+        self.hook(dm("Hy", mid="m0"))  # already a follower: the link goes out
+        self.assertIn("x.com", json.dumps(self.ig.messages()[n:]))
+        self.put_rule("556", require_follow=True, comment_reply="", dm="Here https://x.com")
+        self.hook(comment("PROMPTS", cid="t1b", media="556"))
+        self.ig.follows = False
+        n = len(self.ig.messages())
+        self.hook(dm("Hy"))
+        self.assertIn("Follow me first", self.ig.messages()[n]["message"]["attachment"]["payload"]["text"])
+        self.ig.follows = True
+        n = len(self.ig.messages())
+        self.hook(dm("hello", mid="m2"))  # only once: later chat goes to the normal inbox flow
+        self.assertFalse(any("x.com" in json.dumps(m["message"]) for m in self.ig.messages()[n:]))
+        # they tapped first, then typed: nothing extra
+        self.put_rule("557", require_follow=True, comment_reply="", dm="Here https://x.com")
+        self.hook(comment("PROMPTS", cid="t2", media="557"))
+        tap = {"entry": [{"id": "1789", "messaging": [{"sender": {"id": "88"}, "postback": {"payload": "GET|557|557"}}]}]}
+        self.hook(tap)
+        n = len(self.ig.messages())
+        self.hook(dm("thanks", mid="m3"))
+        self.assertFalse(any("x.com" in json.dumps(m["message"]) for m in self.ig.messages()[n:]))
+
     def test_direct_dm_keeps_its_link_buttons(self):
         """No opening button: the comment's one private reply is the final DM itself, with its link buttons."""
         self.login()
