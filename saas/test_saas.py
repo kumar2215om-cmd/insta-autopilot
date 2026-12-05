@@ -1376,6 +1376,13 @@ class SaasTest(unittest.TestCase):
         self.hook(dm("hello again", mid="m2"))  # only once
         self.assertFalse(any(m["message"] == {"text": "Here https://x.com"} for m in self.ig.messages()[n:]))
 
+    def test_daily_jobs_run_outside_a_request(self):
+        """Render's background clock runs the daily jobs without a cron request."""
+        self.login()
+        with saas.app.test_request_context("/", base_url="https://replyinbox.in"):
+            done, failed = saas.daily_jobs()
+        self.assertEqual(failed, 0)
+
     def test_replies_on_all_automations(self):
         """One tap puts the same comment replies on every automation that replies to comments; nothing else changes."""
         self.login()

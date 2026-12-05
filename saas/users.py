@@ -261,7 +261,7 @@ def deliver(email, code):
     """Sends the code with Resend. Without a key: printed to the server log locally, refused on Vercel."""
     key, brand = _env("RESEND_API_KEY"), _env("BRAND_NAME", "ReplyInbox")
     if not key:
-        if os.environ.get("VERCEL"):
+        if os.environ.get("VERCEL") or os.environ.get("RENDER"):
             raise LoginError("Email login isn't switched on yet. Use Google for now.")
         print(f"[dev] login code for {email}: {code}", file=sys.stderr)
         return
@@ -286,7 +286,7 @@ def deliver(email, code):
 
 def email_ready():
     """Email codes can be sent (Resend key set), or this is a local run where codes go to the log."""
-    return bool(_env("RESEND_API_KEY")) or not os.environ.get("VERCEL")
+    return bool(_env("RESEND_API_KEY")) or not (os.environ.get("VERCEL") or os.environ.get("RENDER"))
 
 
 # ---------- reviewer password login (one account, for payment-gateway / app-store reviews) ----------

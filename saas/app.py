@@ -73,6 +73,7 @@ CONTACT_EMAIL = env("CONTACT_EMAIL")
 SIGNUPS = env("SIGNUPS", "open")
 INVITE_CODES = {c.strip().upper() for c in env("INVITE_CODES").split(",") if c.strip()}
 SERVERLESS = bool(os.environ.get("VERCEL"))
+HOSTED = SERVERLESS or bool(os.environ.get("RENDER"))  # a real server on the internet (Vercel or Render), not a local run
 
 SCOPES = ("instagram_business_basic,instagram_business_manage_messages,"
           "instagram_business_manage_comments,instagram_business_manage_insights")
@@ -85,7 +86,7 @@ REPORT_REELS = 12
 app = Flask(__name__)
 app.secret_key = env("SECRET_KEY") or secrets.token_hex(32)  # set SECRET_KEY in production, or logins reset
 app.config.update(MAX_CONTENT_LENGTH=5 * 1024 * 1024,  # Vercel refuses bigger bodies anyway
-                  SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=SERVERLESS,
+                  SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=HOSTED,
                   SESSION_COOKIE_HTTPONLY=True, PERMANENT_SESSION_LIFETIME=30 * 86400)
 
 
@@ -95,6 +96,9 @@ def client_ip():
         v = request.headers.get(h, "").split(",")[0].strip()
         if v and SERVERLESS:
             return v
+    if os.environ.get("RENDER"):  # Render's proxy appends the real client address last
+        return (request.headers.get("True-Client-IP") or request.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
+                or request.remote_addr or "")
     return request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip() if not SERVERLESS else (request.remote_addr or "")
 
 
@@ -274,7 +278,7 @@ def no_index_private(resp):
     h.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
     if resp.mimetype == "text/html":
         h.setdefault("Content-Security-Policy", CSP)
-    if SERVERLESS:
+    if HOSTED:
         h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if request.path.startswith(("/api/", "/learn", "/owner", "/app")) and "Cache-Control" not in h:
         h["Cache-Control"] = "private, no-store"  # personal data never sits in a shared cache
@@ -4752,6 +4756,12 @@ def meta_data_deletion():
 def cron_refresh_tokens():
     if not CRON_SECRET or request.headers.get("Authorization") != f"Bearer {CRON_SECRET}":
         abort(401)
+    done, failed = daily_jobs()
+    return jsonify(refreshed=done, failed=failed)
+
+
+def daily_jobs():
+    """The once-a-day work: follow-ups, scheduled posts, emails, DM retries, Instagram login renewals."""
     engine.send_due_followups(100)
     try:
         scheduler.run_due(store.load_account, publish_auto_dm, 20)
@@ -4808,7 +4818,27 @@ def cron_refresh_tokens():
                                f"Couldn't renew the Instagram login. Log in again. | {e}")
             engine.alert(acc, "renew", "Your Instagram login needs renewing ⚠️",
                          "Log in with Instagram again soon, or Auto DMs will stop when the login expires.", "/app")
-    return jsonify(refreshed=done, failed=failed)
+    return done, failed
+
+
+def background_clock():
+    """On an always-on server (Render) the scheduled jobs run here instead of Vercel cron: the daily jobs once a day
+    after 03:15 UTC, due follow-ups every 10 minutes. A Redis claim makes sure only one worker runs each."""
+    while True:
+        time.sleep(600)
+        try:
+            if store.claim(f"s:clock:followups:{int(time.time() // 600)}", 1200):
+                engine.send_due_followups(100)
+            now = time.gmtime()
+            if (now.tm_hour, now.tm_min) >= (3, 15) and store.claim(f"s:clock:daily:{time.strftime('%Y-%m-%d', now)}", 2 * 86400):
+                with app.test_request_context("/", base_url=PUBLIC_URL or SITE_URL or "https://replyinbox.in"):
+                    daily_jobs()
+        except Exception as e:
+            print(f"background clock: {e}")
+
+
+if os.environ.get("RENDER") and not os.environ.get("NO_CLOCK"):
+    threading.Thread(target=background_clock, daemon=True).start()
 
 
 # ---------- owner view ----------

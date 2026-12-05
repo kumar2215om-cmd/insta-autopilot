@@ -215,7 +215,7 @@ def send(user, key):
         if not r.ok:
             print(f"Resend refused onboarding {key} for {user['id']}: {r.status_code} {r.text[:200]}", file=sys.stderr)
             return False
-    elif os.environ.get("VERCEL"):
+    elif os.environ.get("VERCEL") or os.environ.get("RENDER"):
         return False  # no email service set up
     else:
         print(f"[dev] onboarding email {key} to {user['email']}: {subject}", file=sys.stderr)
