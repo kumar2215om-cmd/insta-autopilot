@@ -63,7 +63,7 @@ CRON_SECRET = env("CRON_SECRET")
 FB_APP_ID = env("FB_APP_ID")
 FB_APP_SECRET = env("FB_APP_SECRET")
 FB_LOGIN_CONFIG_ID = env("FB_LOGIN_CONFIG_ID")  # Facebook Login for Business configuration; else the scopes below are asked
-FB_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_engagement,pages_messaging"
+FB_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_read_user_content,pages_manage_engagement,pages_messaging"
 FB_FIELDS = "feed,messages,messaging_postbacks"
 OWNER_PASSWORD = env("OWNER_PASSWORD")    # for /owner (list of connected accounts)
 PUBLIC_URL = env("PUBLIC_URL").rstrip("/")  # e.g. https://app.likhodm.com; else taken from the request
@@ -1097,10 +1097,14 @@ def connect_page():
 
 
 def fb_available(user):
-    """Whether this login sees "Connect a Facebook Page" (FACEBOOK_PAGES: "all", or emails / login ids, comma separated)."""
-    allow = {a.strip().lower() for a in env("FACEBOOK_PAGES").split(",") if a.strip()}
-    return bool(FB_APP_ID and FB_APP_SECRET and user) and (
-        "all" in allow or (user.get("email") or "").lower() in allow or str(user.get("id")) in allow)
+    """Whether this login sees "Connect a Facebook Page" (FACEBOOK_PAGES: "all", or comma separated emails, login ids
+    or Instagram usernames of the login's accounts, e.g. "aiwith.om")."""
+    allow = {a.strip().lower().lstrip("@") for a in env("FACEBOOK_PAGES").split(",") if a.strip()}
+    if not (FB_APP_ID and FB_APP_SECRET and user and allow):
+        return False
+    if "all" in allow or (user.get("email") or "").lower() in allow or str(user.get("id")) in allow:
+        return True
+    return any((a.get("username") or "").lower() in allow for a in users.accounts(user) if a.get("platform") != "facebook")
 
 
 @app.get("/login/facebook")
@@ -1130,13 +1134,17 @@ def fb_pages_for(code):
         "grant_type": "fb_exchange_token", "client_id": FB_APP_ID, "client_secret": FB_APP_SECRET, "fb_exchange_token": short})
     r.raise_for_status()
     user_token = r.json()["access_token"]
+    try:  # who logged in (Facebook's app-scoped id), so a deauthorize or data deletion request from Facebook finds their Pages
+        fb_user = str(requests.get(f"{engine.FB_GRAPH}/me", params={"fields": "id", "access_token": user_token}, timeout=20).json().get("id", ""))
+    except Exception:
+        fb_user = ""
     pages, url, params = [], f"{engine.FB_GRAPH}/me/accounts", {"access_token": user_token, "limit": 100,
                                                                   "fields": "id,name,access_token,picture{url},tasks"}
     for _ in range(5):
         r = requests.get(url, params=params, timeout=20)
         r.raise_for_status()
         data = r.json()
-        pages += [{"id": str(p["id"]), "name": p.get("name", ""), "token": p.get("access_token", ""),
+        pages += [{"id": str(p["id"]), "name": p.get("name", ""), "token": p.get("access_token", ""), "fb_user": fb_user,
                    "pic": ((p.get("picture") or {}).get("data") or {}).get("url", "")}
                   for p in data.get("data") or [] if p.get("access_token")]
         url, params = (data.get("paging") or {}).get("next"), {}
@@ -1210,6 +1218,7 @@ def connect_fb_page(user, page):
         return redirect(url_for("connect_page", error=str(e)))
     acc = existing or {"id": pid, "created": int(time.time()), "paused": False}
     acc.update(platform="facebook", username=page["name"], name=page["name"], pic=page.get("pic", ""), token=page["token"],
+               asid=page.get("fb_user") or acc.get("asid", ""),
                token_at=int(time.time()), invite=acc.get("invite") or user.get("invite", ""))
     users.claim(user, acc)
     store.redis("DEL", store.account_key(pid, "token_dead"))
@@ -4645,8 +4654,10 @@ def parse_signed_request(signed):
     try:
         sig, payload = signed.split(".", 1)
         pad = lambda s: s + "=" * (-len(s) % 4)
-        expected = hmac.new(IG_APP_SECRET.encode(), payload.encode(), hashlib.sha256).digest()
-        if not IG_APP_SECRET or not hmac.compare_digest(base64.urlsafe_b64decode(pad(sig)), expected):
+        got = base64.urlsafe_b64decode(pad(sig))
+        # Instagram login signs with the Instagram app secret, Facebook login (Pages) with the Meta app secret
+        if not any(sec and hmac.compare_digest(got, hmac.new(sec.encode(), payload.encode(), hashlib.sha256).digest())
+                   for sec in (IG_APP_SECRET, FB_APP_SECRET)):
             return None
         return json.loads(base64.urlsafe_b64decode(pad(payload)))
     except Exception:

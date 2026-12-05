@@ -1887,6 +1887,10 @@ class SaasTest(unittest.TestCase):
             p = mock.patch.object(saas, name, value)
             p.start()
             self.addCleanup(p.stop)
+        with mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "@Creator"}):  # an Instagram username of this login works too
+            self.assertIn(b"Connect a Facebook Page", self.c.get("/connect").data)
+        with mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "someone.else"}):
+            self.assertNotIn(b"Connect a Facebook Page", self.c.get("/connect").data)
         env = mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "om@example.com", "SCHEDULE_ACCOUNTS": "all"})
         env.start()
         self.addCleanup(env.stop)
@@ -1907,6 +1911,8 @@ class SaasTest(unittest.TestCase):
         def fb_get(url, params=None, **kw):
             if url.endswith("/me/accounts"):
                 return Resp(pages)
+            if "graph.facebook.com" in url and url.endswith("/me"):
+                return Resp({"id": "fbuser7"})
             if url.endswith("/5005/posts"):
                 return Resp({"data": [{"id": "5005_77", "message": "Comment GUIDE for the guide", "created_time": "2026-12-01T10:00:00+0000",
                                        "full_picture": "https://p/post.jpg", "permalink_url": "https://facebook.com/5005/posts/77"}]})
@@ -1972,6 +1978,12 @@ class SaasTest(unittest.TestCase):
         # Instagram accounts still work as before
         self.c.post("/api/switch", json={"id": "1789"})
         self.assertNotIn(b"const IS_FB = true", self.c.get("/app/automations").data)
+        # Facebook's data deletion request (signed with the Meta app secret) removes that person's Pages only
+        payload = base64.urlsafe_b64encode(json.dumps({"user_id": "fbuser7"}).encode()).decode().rstrip("=")
+        sig = base64.urlsafe_b64encode(hmac.new(b"fbshh", payload.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+        self.assertIn("confirmation_code", self.c.post("/meta/data-deletion", data={"signed_request": f"{sig}.{payload}"}).get_json())
+        self.assertIsNone(store.load_account("5005"))
+        self.assertIsNotNone(store.load_account("1789"))
 
     def test_copy_automation_to_other_account(self):
         """⋮ Copy to another account saves it there and keeps you on the account you're on."""
