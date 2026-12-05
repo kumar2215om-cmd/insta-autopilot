@@ -142,6 +142,25 @@
   .review > :has(> .pen) { position:relative; padding-right:42px; }
   .review .pen { position:absolute; right:0; top:50%; transform:translateY(-50%); width:30px; height:30px; border-radius:50%; border:1px solid var(--line, #ddd); background:#fff; cursor:pointer; font-size:13px; line-height:1; }
   .review .pen:hover { border-color:var(--ink, #111); }
+  /* edit view: one labelled section per part, a pencil beside each */
+  .ed { display:grid; gap:18px; }
+  .ed .sec { display:grid; gap:8px; }
+  .ed .sec > b { font-size:15px; }
+  .ed .sub { font-size:13.5px; color:var(--mute); }
+  .ed .row { display:grid; grid-template-columns:18px minmax(0, 1fr) 34px; gap:8px; align-items:center; }
+  .ed .row::before { content:"↳"; color:var(--mute); align-self:start; padding-top:6px; }
+  .ed .pen { width:32px; height:32px; border-radius:50%; border:1px solid var(--line); background:#fff; cursor:pointer; font-size:13px; }
+  .ed .pen:hover { border-color:var(--ink); }
+  .ed .postc { display:grid; grid-template-columns:76px 1fr; gap:12px; align-items:center; border:1px solid var(--line2); border-radius:14px; padding:8px; background:#fff; }
+  .ed .postc img, .ed .postc .ph { width:76px; height:96px; object-fit:cover; border-radius:10px; background:var(--bg); }
+  .ed .postc p { margin:0; font-size:13.5px; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+  .ed .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .ed .chips span { border:1px solid var(--line); border-radius:10px; padding:6px 12px; font-size:14px; background:#fff; }
+  .ed .bub { max-width:100%; justify-self:start; background:var(--bg); color:inherit; border-color:var(--line2); }
+  .ed .bub .b { background:#fff; border:1px solid var(--line2); color:inherit; }
+  .ed .cbox { display:grid; gap:8px; }
+  .ed .onoff { width:100%; padding:12px; border-radius:999px; border:1px solid var(--line); background:#fff; font:600 15px var(--text); cursor:pointer; }
+  .ed .onoff:hover { border-color:var(--ink); }
   .bub { max-width:85%; padding:10px 13px; border-radius:16px; background:#fff; border:1px solid var(--line2); font-size:14px; white-space:pre-wrap; }
   .bub.me { justify-self:end; background:var(--accent); color:#fff; border-color:var(--accent); border-bottom-right-radius:5px; }
   .bub .b { display:block; margin-top:8px; padding:7px; border-radius:9px; background:#fff; color:var(--accent-ink); text-align:center; font-weight:600; font-size:13px; }
@@ -608,10 +627,43 @@ function drawWizard() {
           <div><label class="lbl" for="wEa">Ends</label><input id="wEa" type="datetime-local" data-time="ends_at" value="${toLocal(R.ends_at)}"></div></div>
         <label class="small"><input type="checkbox" data-c="track_links" ${R.track_links !== false ? "checked" : ""}> <b>Count link clicks</b> (links go through a short replyinbox link; turn off for affiliate links)</label></div></details>`;
   }
-  if (s === "review") h = reviewHtml();
+  if (s === "review") h = wiz.origKey && !EMBED ? editHtml() : reviewHtml();
   const keep = wiz.drawnStep === wiz.step ? $("wizBody").scrollTop : 0;  // same step (e.g. a button added): stay where you were
   $("wizBody").innerHTML = h;
   $("wizBody").scrollTop = keep; wiz.drawnStep = wiz.step;
+}
+
+function editHtml() {
+  const R = wiz.r, m = mediaById(wiz.mediaId), who = "priya.sharma", has = stepsFor(),
+        fill = (t) => esc((t || "").replace(/\{([^{}|]*)\|[^{}]*\}/g, "$1").replaceAll("{username}", who)),
+        pen = (st) => has.includes(st) ? `<button class="pen" type="button" data-jump="${st}" aria-label="Edit" title="Edit">✏️</button>` : "<span></span>",
+        row = (inner, st) => `<div class="row"><div>${inner}</div>${pen(st)}</div>`,
+        sec = (title, sub, body) => `<div class="sec"><b>${title}</b>${sub ? `<div class="sub">${sub}</div>` : ""}${body}</div>`,
+        btns = (list) => list.map(t => `<span class="b">${esc(t)}</span>`).join("");
+  let h = `<div class="ed">`;
+  const WHO = {comment: "comments on " + (wiz.target === "specific" ? "this specific post" : wiz.target === "next" ? "your next post" : "any of your posts"),
+               dm: "sends you a DM", story: "replies to your story", live: "comments on your Live", mention: "mentions you in their story"};
+  const postCard = wiz.trigger === "comment" && wiz.target === "specific"
+    ? `<div class="postc">${m && thumbOf(m) ? `<img src="${esc(thumbOf(m))}" alt="">` : `<span class="ph"></span>`}<div><div class="sub" style="font:600 11px var(--mono); letter-spacing:.06em">CAPTION</div><p>${esc(m?.caption || "This post")}</p></div></div>` : "";
+  h += sec("When someone…", WHO[wiz.trigger] || "", postCard ? row(postCard, "post") : has.includes("post") ? row(`<div class="chips"><span>${wiz.target === "next" ? "Next post" : "Any post"}</span></div>`, "post") : "");
+  if (wiz.trigger !== "mention") {
+    const kws = wiz.match === "keyword" && R.keywords.length ? R.keywords : null;
+    h += sec(wiz.trigger === "dm" ? "and the message says…" : "and comments…", "", row(`<div class="chips">${kws ? kws.map(k => `<span>${esc(k)}</span>`).join("") : `<span>Any comment</span>`}</div>`, "when"));
+  }
+  if (["comment", "live"].includes(wiz.trigger) && +R.delay_min) h += `<div class="sub">🕒 then wait ${R.delay_min} minute${+R.delay_min > 1 ? "s" : ""} after the comment</div>`;
+  const gate = R.require_follow || R.ask_email || R.ask_phone || R.followup_on;
+  if (wiz.trigger !== "mention" && (R.opening_on || gate)) h += sec("first send them this DM", "", row(`<div class="bub">${fill((R.opening_on && R.opening_dm) || DEF.opening_dm)}${btns([R.button_text])}</div>`, "dms"));
+  if (R.require_follow) h += sec("then ask them to follow you", "", row(`<div class="bub">${fill(R.follow_dm)}${btns(["Visit Profile", R.followed_button_text])}</div>`, "dms"));
+  if (R.ask_email) h += sec("then ask for their email", "", row(`<div class="bub">${fill(R.email_dm)}</div>`, "dms"));
+  if (R.ask_phone) h += sec("then ask for their phone number", "", row(`<div class="bub">${fill(R.phone_dm)}</div>`, "dms"));
+  if (wiz.trigger === "comment") h += sec("leave a reply to their comment on the post", R.replies_on !== false ? "Replies rotate: 1 of 3" : "Off",
+      row(R.replies_on !== false ? `<div class="cbox"><div class="cmt"><b>${who}</b> ${esc(R.keywords[0] || "This is a comment")}</div><div class="cmt rep"><b>You</b> @${who} ${fill(R.replies[0])}</div></div>` : `<div class="sub">No public reply</div>`, "when"));
+  const opts = R.menu.filter(x => (x.title || "").trim());
+  const finalBtns = opts.length ? opts.map(x => x.title) : R.btn_on && R.dm_button_url ? [R.dm_button_text || "Open", ...R.more.map(b => b.text || "Open")] : [];
+  h += sec(R.require_follow ? "Once they follow, send them the following DM" : "then send them this DM", "", row(`<div class="bub">${fill(R.dm)}${btns(finalBtns)}</div>`, "dms"));
+  if (R.followup_on) h += sec(`${+R.followup_hours || 3} hours later, a follow-up`, "", row(`<div class="bub">${fill(R.followup_dm)}${R.followup_url ? btns([R.followup_button || "Get it"]) : ""}</div>`, "dms"));
+  h += `<button class="onoff" type="button" data-onoff>${R.enabled !== false ? "Disable automation" : "Enable automation"}</button>`;
+  return h + `</div>`;
 }
 
 function reviewHtml() {
@@ -789,7 +841,14 @@ function bodyOf() {
     delay_min: ["comment", "live"].includes(wiz.trigger) ? +R.delay_min || 0 : 0,
     comments: wiz.trigger !== "dm", label: R.label || "", tags: R.tags || "", starts_at: R.starts_at || 0, ends_at: R.ends_at || 0, since: R.since || ""};
 }
-$("wizBody").addEventListener("click", (e) => {
+$("wizBody").addEventListener("click", async (e) => {
+  const o = e.target.closest("[data-onoff]");
+  if (o && wiz.origKey) {
+    wiz.r.enabled = wiz.r.enabled === false; o.disabled = true;
+    try { await saveRule(wiz.origKey, bodyOf()); toast(wiz.r.enabled ? "Automation on" : "Automation off"); reload(); }
+    catch (err) { wiz.r.enabled = !wiz.r.enabled; $("wizErr").textContent = "Couldn't save. Try again."; }
+    return drawWizard();
+  }
   const j = e.target.closest("[data-jump]");
   if (!j) return;
   wiz.step = stepsFor().indexOf(j.dataset.jump); wiz.jumped = true; $("wizErr").textContent = ""; drawWizard();

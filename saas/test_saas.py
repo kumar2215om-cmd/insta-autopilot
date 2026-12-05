@@ -1948,7 +1948,7 @@ class SaasTest(unittest.TestCase):
             self.assertEqual((reels[0]["id"], reels[0]["caption"], reels[0]["thumbnail_url"]), ("5005_77", "Comment GUIDE for the guide", "https://p/post.jpg"))
         app_page = self.c.get("/app/automations").data
         self.assertIn(b'want === "_=_"', app_page)  # Facebook's #_=_ after login must not open the wizard
-        self.assertIn(b"data-jump=", app_page)  # editing opens on a summary with a pencil per part
+        self.assertIn(b"data-jump=", app_page); self.assertIn(b"data-onoff", app_page)  # edit view: a pencil per part, Disable button
         self.assertIn(b"const IS_FB = true", app_page)
         self.assertNotIn(b'href="/app/schedule"', app_page)  # posting is Instagram only
         self.assertNotIn(b'href="/app/report"', app_page)
