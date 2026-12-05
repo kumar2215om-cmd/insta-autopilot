@@ -63,7 +63,7 @@ CRON_SECRET = env("CRON_SECRET")
 FB_APP_ID = env("FB_APP_ID")
 FB_APP_SECRET = env("FB_APP_SECRET")
 FB_LOGIN_CONFIG_ID = env("FB_LOGIN_CONFIG_ID")  # Facebook Login for Business configuration; else the scopes below are asked
-FB_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_read_user_content,pages_manage_engagement,pages_messaging"
+FB_SCOPES = "pages_show_list,pages_manage_metadata,pages_read_engagement,pages_manage_engagement,pages_messaging"
 FB_FIELDS = "feed,messages,messaging_postbacks"
 OWNER_PASSWORD = env("OWNER_PASSWORD")    # for /owner (list of connected accounts)
 PUBLIC_URL = env("PUBLIC_URL").rstrip("/")  # e.g. https://app.likhodm.com; else taken from the request
@@ -1117,7 +1117,7 @@ def login_facebook():
         return redirect(url_for("connect_page", error="Facebook Pages aren't available yet."))
     session["fb_state"] = state = make_state(user)
     params = {"client_id": FB_APP_ID, "redirect_uri": base_url() + "/auth/fb/callback", "response_type": "code", "state": state}
-    if FB_LOGIN_CONFIG_ID:
+    if FB_LOGIN_CONFIG_ID and request.args.get("config") == "1":  # the config_id dialog fails for this app; scopes by default
         params["config_id"] = FB_LOGIN_CONFIG_ID
     else:
         params["scope"] = FB_SCOPES

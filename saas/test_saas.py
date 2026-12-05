@@ -1904,6 +1904,12 @@ class SaasTest(unittest.TestCase):
         q = parse_qs(urlparse(r.location).query)
         self.assertTrue(r.location.startswith("https://www.facebook.com/"))
         self.assertIn("pages_messaging", q["scope"][0])
+        with mock.patch.object(saas, "FB_LOGIN_CONFIG_ID", "cfg9"):
+            q2 = parse_qs(urlparse(self.c.get("/login/facebook?config=1").location).query)
+            self.assertEqual(q2["config_id"], ["cfg9"]); self.assertNotIn("scope", q2)
+            q3 = parse_qs(urlparse(self.c.get("/login/facebook").location).query)
+            self.assertNotIn("config_id", q3); self.assertIn("pages_messaging", q3["scope"][0])
+            self.assertNotIn("pages_read_user_content", q3["scope"][0])
         pages = {"data": [{"id": "5005", "name": "Om Kumar Page", "access_token": "PAGETOKEN", "picture": {"data": {"url": "https://p/x.jpg"}}},
                           {"id": "6006", "name": "Other Page", "access_token": "OTHER"}]}
         real_get = self.ig.get
