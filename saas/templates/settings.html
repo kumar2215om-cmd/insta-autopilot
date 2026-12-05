@@ -134,7 +134,7 @@
 {% endblock %}
 {% block scripts %}
 <script>
-const DEFAULTS = {comment_reply: "@{username} Check your DM 📩\n@{username} Sent! Check your inbox 📥", opening_dm: "Hey {username}! 👋 Tap the button below and I'll send it to you.",
+const DEFAULTS = {comment_reply: "@{username} Thanks! Check your DMs 📩 Not there? Check Message Requests\n@{username} Sent you a message 📥 Look in Message Requests if you don't see it\n@{username} Done ✅ check your inbox (or Requests)", opening_dm: "Hey {username}! 👋 Tap the button below and I'll send it to you.",
   button_text: "Send me the link", follow_dm: 'Almost there! 👀 Follow me first to unlock it, then tap "I followed" below.', followed_button_text: "I followed ✅", require_follow: true, dm: ""};
 let me = null;
 function setBadge(el, on, yes, no) { el.className = "badge" + (on ? " on" : ""); el.textContent = on ? yes : no; }
