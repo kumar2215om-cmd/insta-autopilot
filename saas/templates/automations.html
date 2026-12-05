@@ -139,6 +139,9 @@
   /* review */
   .review { display:grid; gap:10px; background:var(--bg); border-radius:16px; padding:16px; }
   .review .note { font-size:13px; color:var(--mute); display:flex; gap:6px; align-items:center; }
+  .review > :has(> .pen) { position:relative; padding-right:42px; }
+  .review .pen { position:absolute; right:0; top:50%; transform:translateY(-50%); width:30px; height:30px; border-radius:50%; border:1px solid var(--line, #ddd); background:#fff; cursor:pointer; font-size:13px; line-height:1; }
+  .review .pen:hover { border-color:var(--ink, #111); }
   .bub { max-width:85%; padding:10px 13px; border-radius:16px; background:#fff; border:1px solid var(--line2); font-size:14px; white-space:pre-wrap; }
   .bub.me { justify-self:end; background:var(--accent); color:#fff; border-color:var(--accent); border-bottom-right-radius:5px; }
   .bub .b { display:block; margin-top:8px; padding:7px; border-radius:9px; background:#fff; color:var(--accent-ink); text-align:center; font-weight:600; font-size:13px; }
@@ -477,6 +480,7 @@ function openWizard({key, duplicate, template, mediaId, rule}) {
              once_per_person: key || template || rule ? !!r.once_per_person : true, delay_min: +r.delay_min || 0}};
   if (!key && !template && !rule) wiz.r.require_follow = true;
   if (!ME.followGate || IS_FB) wiz.r.require_follow = false;  // Free plan once plan locks are on; Facebook can't check follows
+  if (wiz.origKey && !EMBED && stepsFor().includes("review")) wiz.step = stepsFor().indexOf("review");  // editing: open on the summary
   drawWizard(); $("wiz").showModal();
 }
 $("wizClose").onclick = () => $("wiz").close();
@@ -492,12 +496,12 @@ function stepsFor() { return EMBED ? ["trigger", "when", "dms", "review"] : STEP
 
 function drawWizard() {
   const steps = stepsFor(), s = steps[wiz.step], R = wiz.r;
-  $("wizTitle").textContent = s === "trigger" ? "Trigger Auto DM when someone…" : s === "review" ? "Review and launch" : TITLES[wiz.trigger];
+  $("wizTitle").textContent = s === "trigger" ? "Trigger Auto DM when someone…" : s === "review" ? (wiz.origKey ? "Edit automation" : "Review and launch") : TITLES[wiz.trigger];
   $("wizErr").textContent = "";
-  $("wizStep").textContent = s === "trigger" ? "" : `Step ${wiz.step} of ${steps.length - 1}`;
+  $("wizStep").textContent = s === "trigger" || (s === "review" && wiz.origKey && !EMBED) ? "" : `Step ${wiz.step} of ${steps.length - 1}`;
   $("wizBack").hidden = wiz.step === 0 || (EMBED && wiz.step === 1);
   $("wizNext").hidden = s === "trigger";
-  $("wizNext").textContent = s === "review" ? (EMBED ? "Save Auto DM" : wiz.origKey ? "Save changes" : "Confirm & launch") : "Next";
+  $("wizNext").textContent = s === "review" ? (EMBED ? "Save Auto DM" : wiz.origKey ? "Save changes" : "Confirm & launch") : wiz.jumped ? "Done" : "Next";
   if (EMBED) $("wizTitle").textContent = s === "review" ? "Review your Auto DM" : "Auto DM on this post";
   let h = "";
   if (s === "trigger") {
@@ -612,18 +616,19 @@ function drawWizard() {
 
 function reviewHtml() {
   const R = wiz.r, m = mediaById(wiz.mediaId), who = "priya.sharma",
-        fill = (t) => esc((t || "").replace(/\{([^{}|]*)\|[^{}]*\}/g, "$1").replaceAll("{username}", who));
-  let h = `<p style="margin:0; font-weight:600">Awesome! Let's review once before we launch.</p><div class="review">`;
+        fill = (t) => esc((t || "").replace(/\{([^{}|]*)\|[^{}]*\}/g, "$1").replaceAll("{username}", who)),
+        has = stepsFor(), pen = (st) => wiz.origKey && !EMBED && has.includes(st) ? `<button class="pen" type="button" data-jump="${st}" aria-label="Edit this part" title="Edit">✏️</button>` : "";
+  let h = `<p style="margin:0; font-weight:600">${wiz.origKey && !EMBED ? "Tap ✏️ on any part to change it." : "Awesome! Let's review once before we launch."}</p><div class="review">`;
   if (wiz.trigger === "comment") {
-    h += `<div class="note">💬 ${EMBED ? "Comments on <b>this post</b>, once it's live" : wiz.target === "specific" ? `Comments on <b>${esc(short(m?.caption, 40) || "this post")}</b>` : wiz.target === "next" ? "Comments on your <b>next post</b>" : "Comments on <b>any post</b>"}</div>
-      <div class="cmt"><b>${who}</b> ${esc(wiz.match === "keyword" ? (R.keywords[0] || "KEYWORD") : "Interested!")}</div>`;
+    h += `<div class="note">${pen("post")}💬 ${EMBED ? "Comments on <b>this post</b>, once it's live" : wiz.target === "specific" ? `Comments on <b>${esc(short(m?.caption, 40) || "this post")}</b>` : wiz.target === "next" ? "Comments on your <b>next post</b>" : "Comments on <b>any post</b>"}</div>
+      <div class="cmt">${pen("when")}<b>${who}</b> ${esc(wiz.match === "keyword" ? (R.keywords[0] || "KEYWORD") : "Interested!")}</div>`;
     if (R.replies_on !== false) h += `<div class="cmt rep"><b>${esc(ME.username)}</b> @${who} ${fill(R.replies[0])}</div><div class="note">Replies rotate: 1 of 3</div>`;
-  } else if (wiz.trigger === "dm") h += `<div class="bub">${esc(R.keywords[0] || "KEYWORD")}</div>`;
-  else if (wiz.trigger === "live") h += `<div class="note">🔴 Comments on your Live${wiz.match === "keyword" ? ` with <b>${esc(R.keywords[0] || "")}</b>` : ""}</div>`;
-  else if (wiz.trigger === "story") h += `<div class="note">◎ Replies to your story${wiz.match === "keyword" ? ` with <b>${esc(R.keywords[0] || "")}</b>` : ""}</div>`;
+  } else if (wiz.trigger === "dm") h += `<div class="note">${pen("when")}They DM you</div><div class="bub">${esc(R.keywords[0] || "KEYWORD")}</div>`;
+  else if (wiz.trigger === "live") h += `<div class="note">${pen("when")}🔴 Comments on your Live${wiz.match === "keyword" ? ` with <b>${esc(R.keywords[0] || "")}</b>` : ""}</div>`;
+  else if (wiz.trigger === "story") h += `<div class="note">${pen("when")}◎ Replies to your story${wiz.match === "keyword" ? ` with <b>${esc(R.keywords[0] || "")}</b>` : ""}</div>`;
   else h += `<div class="note">@ Mentions you in their story</div>`;
   if (["comment", "live"].includes(wiz.trigger) && +R.delay_min) h += `<div class="note">🕒 then wait ${R.delay_min} minute${+R.delay_min > 1 ? "s" : ""}</div>`;
-  h += `<div class="note" style="margin-top:6px">Message to @${who}</div>`;
+  h += `<div class="note" style="margin-top:6px">Message to @${who}${pen("dms")}</div>`;
   const gate = R.require_follow || R.ask_email || R.ask_phone || R.followup_on;
   if (wiz.trigger !== "mention" && (R.opening_on || gate)) h += `<div class="bub me">${fill(R.opening_on ? R.opening_dm : DEF.opening_dm)}<span class="b">${esc(R.button_text)}</span></div>`;
   if (R.require_follow) h += `<div class="bub me">${fill(R.follow_dm)}<span class="b">Visit Profile</span><span class="b">${esc(R.followed_button_text)}</span></div><div class="note">Once they follow, then…</div>`;
@@ -634,7 +639,7 @@ function reviewHtml() {
   if (opts.length) h += `<div class="note">They tap “${esc(opts[0].title)}” and get…</div><div class="bub me">${fill(opts[0].text || opts[0].title)}${opts[0].url ? `<span class="b">${esc(opts[0].button || "Open")}</span>` : ""}</div>`;
   if (R.followup_on) h += `<div class="note">🕒 ${+R.followup_hours || 3} hours later</div><div class="bub me">${fill(R.followup_dm)}${R.followup_url ? `<span class="b">${esc(R.followup_button || "Get it")}</span>` : ""}</div>`;
   if (EMBED) return h + `</div><p class="hint" style="margin:0">Starts working the moment the post goes live.</p>`;
-  return h + `</div><label><input type="checkbox" data-c="enabled" ${R.enabled !== false ? "checked" : ""}> <b>Turn on now</b></label>`;
+  return h + `</div><label><input type="checkbox" data-c="enabled" ${R.enabled !== false ? "checked" : ""}> <b>${wiz.origKey ? "Automation is on" : "Turn on now"}</b></label>`;
 }
 
 /* inputs inside the wizard keep wiz.r up to date */
@@ -784,11 +789,16 @@ function bodyOf() {
     delay_min: ["comment", "live"].includes(wiz.trigger) ? +R.delay_min || 0 : 0,
     comments: wiz.trigger !== "dm", label: R.label || "", tags: R.tags || "", starts_at: R.starts_at || 0, ends_at: R.ends_at || 0, since: R.since || ""};
 }
+$("wizBody").addEventListener("click", (e) => {
+  const j = e.target.closest("[data-jump]");
+  if (!j) return;
+  wiz.step = stepsFor().indexOf(j.dataset.jump); wiz.jumped = true; $("wizErr").textContent = ""; drawWizard();
+});
 $("wizBack").onclick = () => { wiz.step = Math.max(EMBED ? 1 : 0, wiz.step - 1); if (stepsFor()[wiz.step] === "trigger" && wiz.origKey) wiz.step = 1; drawWizard(); };
 $("wizNext").onclick = async () => {
   const steps = stepsFor(), s = steps[wiz.step], err = check(s);
   if (err) { $("wizErr").textContent = err; return; }
-  if (s !== "review") { wiz.step++; return drawWizard(); }
+  if (s !== "review") { wiz.step = wiz.jumped ? steps.indexOf("review") : wiz.step + 1; return drawWizard(); }
   if (EMBED) { parent.postMessage({riAutoDm: bodyOf()}, location.origin); return $("wiz").close(); }
   const key = targetKey();
   if (!key) { $("wizErr").textContent = "Add a keyword."; return; }
