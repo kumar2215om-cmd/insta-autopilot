@@ -1097,10 +1097,14 @@ def connect_page():
 
 
 def fb_available(user):
-    """Whether this login sees "Connect a Facebook Page" (FACEBOOK_PAGES: "all", or emails / login ids, comma separated)."""
-    allow = {a.strip().lower() for a in env("FACEBOOK_PAGES").split(",") if a.strip()}
-    return bool(FB_APP_ID and FB_APP_SECRET and user) and (
-        "all" in allow or (user.get("email") or "").lower() in allow or str(user.get("id")) in allow)
+    """Whether this login sees "Connect a Facebook Page" (FACEBOOK_PAGES: "all", or comma separated emails, login ids
+    or Instagram usernames of the login's accounts, e.g. "aiwith.om")."""
+    allow = {a.strip().lower().lstrip("@") for a in env("FACEBOOK_PAGES").split(",") if a.strip()}
+    if not (FB_APP_ID and FB_APP_SECRET and user and allow):
+        return False
+    if "all" in allow or (user.get("email") or "").lower() in allow or str(user.get("id")) in allow:
+        return True
+    return any((a.get("username") or "").lower() in allow for a in users.accounts(user) if a.get("platform") != "facebook")
 
 
 @app.get("/login/facebook")

@@ -1887,6 +1887,10 @@ class SaasTest(unittest.TestCase):
             p = mock.patch.object(saas, name, value)
             p.start()
             self.addCleanup(p.stop)
+        with mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "@Creator"}):  # an Instagram username of this login works too
+            self.assertIn(b"Connect a Facebook Page", self.c.get("/connect").data)
+        with mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "someone.else"}):
+            self.assertNotIn(b"Connect a Facebook Page", self.c.get("/connect").data)
         env = mock.patch.dict(os.environ, {"FACEBOOK_PAGES": "om@example.com", "SCHEDULE_ACCOUNTS": "all"})
         env.start()
         self.addCleanup(env.stop)
