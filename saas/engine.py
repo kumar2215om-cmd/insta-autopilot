@@ -45,6 +45,9 @@ def fb_comment(c):
 RATE_LIMIT_CODES = (4, 17, 32, 613)
 RATE_LIMIT_BACKOFF = 15 * 60
 CANT_OPEN_THREAD = "2534001"  # Instagram refused to open a new DM thread from this comment
+BLOCKED_BY_SETTINGS = "1545133"  # their message settings refuse DMs from accounts they don't follow (teen accounts by default)
+DEFAULT_BLOCKED_REPLY = '{username} aapki Instagram settings ki wajah se DM nahi ja pa raha 🙏 Mujhe follow karke "{keyword}" DM kar do, link turant aa jayega'
+BLOCKED_PENDING_DAYS = 7
 
 # DMs per calendar month on the free plan (0 = no limit). Paid plans can raise it per account.
 FREE_MONTHLY_DMS = int(os.environ.get("FREE_MONTHLY_DMS", "300"))
@@ -423,7 +426,7 @@ def handle_comment(acc, value):
         send_comment_dm(acc, ig, comment_id, key, rule, media_id, username, text)
 
     reply = rule.get("comment_reply", DEFAULT_COMMENT_REPLY) if rule.get("replies_on", True) and not live else ""
-    if reply.strip():
+    if reply.strip() and not store.redis("GET", blocked_key(acc, comment_id)):
         try:
             ig.reply_to_comment(comment_id, fill(pick_reply(reply, mention=not is_facebook(acc))))
             store.count(acc["id"], "comment_replies")
@@ -524,10 +527,54 @@ def send_comment_dm(acc, ig, comment_id, key, rule, media_id, username, text, re
         return True
     except Exception as e:
         store.log_activity(acc["id"], media_id, username, text, action, "error", str(e))
+        if BLOCKED_BY_SETTINGS in str(e) and not retry:
+            blocked_reply(acc, ig, comment_id, key, rule, media_id, username, text)
         if CANT_OPEN_THREAD in str(e) and not retry:
             add_retry(acc, comment_id, {"key": key, "media_id": media_id, "username": username, "text": text[:300],
                                         "at": int(time.time())})
         return False
+
+
+def blocked_key(acc, comment_id):
+    return f"s:seen:{acc['id']}:blockreply:{comment_id}"
+
+
+def blocked_pending_key(acc_id):
+    return store.account_key(acc_id, "blockpend")
+
+
+def blocked_reply(acc, ig, comment_id, key, rule, media_id, username, text):
+    """Instagram refused the DM because of their settings: say so on their comment (follow + DM the keyword),
+    and remember them, so any DM they send starts this automation (their own message opens the chat)."""
+    if is_facebook(acc) or not store.claim(blocked_key(acc, comment_id), 30 * 86400):
+        return
+    if username:
+        store.redis("HSET", blocked_pending_key(acc["id"]), username.lower(), json.dumps({"key": key, "media_id": media_id, "at": int(time.time())}))
+        store.redis("EXPIRE", blocked_pending_key(acc["id"]), BLOCKED_PENDING_DAYS * 86400)
+    words = (keywords_of(rule) or ["Hi"])[0]
+    msg = (DEFAULT_BLOCKED_REPLY.replace("{keyword}", words)
+           .replace("{username}", f"@{username}" if username else "")).strip()
+    try:
+        ig.reply_to_comment(comment_id, msg)
+        store.count(acc["id"], "comment_replies")
+        store.log_activity(acc["id"], media_id, username, text, "comment_reply", "ok", "Their settings blocked the DM, so we asked them to follow and DM you")
+    except Exception as e:
+        store.log_activity(acc["id"], media_id, username, text, "comment_reply", "error", str(e))
+
+
+def take_blocked_pending(acc, username):
+    """(key, rule) of the automation this person was told to DM for, once; (None, None) if none."""
+    if not username or not int(store.redis("HLEN", blocked_pending_key(acc["id"])) or 0):
+        return None, None
+    raw = store.redis("HGET", blocked_pending_key(acc["id"]), username.lower())
+    if not raw:
+        return None, None
+    store.redis("HDEL", blocked_pending_key(acc["id"]), username.lower())
+    item = json.loads(raw)
+    rule = store.load_rules(acc["id"]).get("reels", {}).get(item["key"])
+    if not rule or not is_live(rule) or time.time() - item.get("at", 0) > BLOCKED_PENDING_DAYS * 86400:
+        return None, None
+    return item["key"], rule
 
 
 # ---------- refused DMs and comments from before the automation ----------
@@ -738,6 +785,9 @@ def handle_dm_text(acc, igsid, text, mid=""):
     if is_blocked(acc) or handle_email_reply(acc, igsid, text):
         return
     key, rule = dm_keyword_match(store.load_rules(acc["id"]).get("reels", {}), text)
+    if not rule and int(store.redis("HLEN", blocked_pending_key(acc["id"])) or 0):  # we asked them on their comment to DM us
+        who = username_of(Instagram(acc), igsid)
+        key, rule = take_blocked_pending(acc, who)
     if not rule:
         # the first DM ever gets the welcome message; it still goes to the inbox and the agents (a brand's first
         # message is usually the offer), only the AI doesn't answer on top of the welcome

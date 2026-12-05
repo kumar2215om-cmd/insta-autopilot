@@ -90,7 +90,7 @@ class FakeInstagram:
         if url.endswith("/media_publish"):
             return Resp({"id": "18000001"})
         if url.endswith("/messages") and self.fail_dm:
-            return Resp({"error": {"code": 10, "error_subcode": 2534001}}, 400)
+            return Resp({"error": {"code": 10, "error_subcode": getattr(self, "fail_sub", 2534001)}}, 400)
         return Resp({"success": True, "id": "x"})
 
     def messages(self):
@@ -1344,6 +1344,26 @@ class SaasTest(unittest.TestCase):
         # too old to retry: dropped
         engine.add_retry(store.load_account("1789"), "old", {"key": "555", "media_id": "555", "username": "z", "text": "x", "at": 1})
         self.assertEqual(self.c.post("/api/retry", json={}).get_json()["expired"], 1)
+
+    def test_dm_blocked_by_their_settings(self):
+        """Their settings refuse our DM: a public reply asks them to follow + DM, and any DM from them starts the flow."""
+        self.login()
+        self.put_rule("555", require_follow=False, comment_reply="Sent!", dm="Here https://x.com")
+        self.ig.fail_dm, self.ig.fail_sub = True, 1545133
+        self.hook(comment("PROMPTS", cid="b1"))
+        replies = [r["message"] for r in self.ig.replies()]
+        self.assertEqual(len(replies), 1)  # no "Sent!" on top
+        self.assertIn("follow karke", replies[0]); self.assertIn('"PROMPTS"', replies[0]); self.assertIn("@fan", replies[0])
+        self.assertEqual(self.c.get("/api/retry").get_json(), {"waiting": 0})  # not retried: it can't work
+        a = self.c.get("/api/activity").get_json()
+        self.assertEqual([x["status"] for x in a if x["action"] == "dm"], ["not_sent"])
+        self.ig.fail_dm = False
+        n = len(self.ig.messages())
+        self.hook(dm("hello"))  # no keyword, but we asked them to DM us
+        self.assertEqual(self.ig.messages()[n]["message"], {"text": "Here https://x.com"})
+        n = len(self.ig.messages())
+        self.hook(dm("hello again", mid="m2"))  # only once
+        self.assertFalse(any(m["message"] == {"text": "Here https://x.com"} for m in self.ig.messages()[n:]))
 
     def test_direct_dm_keeps_its_link_buttons(self):
         """No opening button: the comment's one private reply is the final DM itself, with its link buttons."""
