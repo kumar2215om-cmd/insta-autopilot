@@ -161,6 +161,9 @@
   .ed .cbox { display:grid; gap:8px; }
   .ed .onoff { width:100%; padding:12px; border-radius:999px; border:1px solid var(--line); background:#fff; font:600 15px var(--text); cursor:pointer; }
   .ed .onoff:hover { border-color:var(--ink); }
+  .repall { display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; }
+  .repall .lnk { background:none; border:0; padding:4px 0; font:600 13px var(--text); color:var(--accent-ink); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+  .repall .lnk:disabled { opacity:.6; cursor:default; }
   .bub { max-width:85%; padding:10px 13px; border-radius:16px; background:#fff; border:1px solid var(--line2); font-size:14px; white-space:pre-wrap; }
   .bub.me { justify-self:end; background:var(--accent); color:#fff; border-color:var(--accent); border-bottom-right-radius:5px; }
   .bub .b { display:block; margin-top:8px; padding:7px; border-radius:9px; background:#fff; color:var(--accent-ink); text-align:center; font-weight:600; font-size:13px; }
@@ -558,7 +561,8 @@ function drawWizard() {
         <p class="hint">Someone who comments 5 times gets one DM, not 5. Safer for your account.</p></div>`;
     if (wiz.trigger === "comment") h += `<div class="blk"><div class="hd"><b>Auto-reply to comments on the post</b>${toggle("replies_on", R.replies_on !== false)}</div>
         ${R.replies_on !== false ? `<p class="hint">Write 3 replies. A random one is used each time so your replies don't look like a bot.</p>
-          ${R.replies.map((t, i) => `<div><label class="lbl" for="rp${i}">Comment response ${i + 1}</label><input id="rp${i}" type="text" maxlength="140" data-reply="${i}" value="${esc(t)}"></div>`).join("")}` : ""}</div>`;
+          ${R.replies.map((t, i) => `<div><label class="lbl" for="rp${i}">Comment response ${i + 1}</label><input id="rp${i}" type="text" maxlength="140" data-reply="${i}" value="${esc(t)}"></div>`).join("")}
+          <div class="repall"><button type="button" class="lnk" data-repdef>↺ Use default replies</button><button type="button" class="lnk" data-repall>Use these replies on all my automations</button></div>` : ""}</div>`;
   }
   if (s === "dms") {
     h = acctHtml();
@@ -842,6 +846,20 @@ function bodyOf() {
     comments: wiz.trigger !== "dm", label: R.label || "", tags: R.tags || "", starts_at: R.starts_at || 0, ends_at: R.ends_at || 0, since: R.since || ""};
 }
 $("wizBody").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-repdef]")) { wiz.r.replies = [...DEF.replies]; return drawWizard(); }
+  const ra = e.target.closest("[data-repall]");
+  if (ra) {
+    const reply = wiz.r.replies.filter(x => x.trim()).map(x => x.includes("{username}") ? x : "@{username} " + x).join("\n");
+    if (!reply) { $("wizErr").textContent = "Write at least one reply first."; return; }
+    if (!ra.dataset.sure) { ra.dataset.sure = "1"; ra.textContent = "Tap again: replaces the replies on all your automations"; return; }
+    ra.disabled = true;
+    try {
+      const res = await api("/api/rules/replies-all", {method: "POST", body: JSON.stringify({comment_reply: reply})});
+      rules.reels = res.reels; toast(`Replies updated on ${res.updated} automation${res.updated === 1 ? "" : "s"} ✅`); reload();
+      ra.textContent = "Done ✅";
+    } catch (err) { ra.disabled = false; delete ra.dataset.sure; ra.textContent = "Use these replies on all my automations"; $("wizErr").textContent = "Couldn't update. Try again."; }
+    return;
+  }
   const o = e.target.closest("[data-onoff]");
   if (o && wiz.origKey) {
     wiz.r.enabled = wiz.r.enabled === false; o.disabled = true;
