@@ -4201,3 +4201,15 @@ class FbGrantedPagesTest(unittest.TestCase):
         with mock.patch.object(saas.requests, "get", get), saas.app.test_request_context("/auth/fb/callback"):
             pages = saas.fb_pages_for("code")
         self.assertEqual([(p["id"], p["name"], p["token"], p["fb_user"]) for p in pages], [("110", "Aiwithom", "PT", "u1")])
+
+
+class ReadableErrorTest(unittest.TestCase):
+    def test_meta_errors_become_plain_words(self):
+        raw = ('button DM: 400: {"error":{"message":"Service temporarily unavailable","type":"OAuthException","is_transient":false,'
+               '"code":2,"error_subcode":1545133,"error_user_title":"\\u0924\\u0941\\u092e","error_user_msg":"x"}}')
+        out = store.readable_error(raw)
+        self.assertIn("message settings", out); self.assertIn("1545133", out)
+        out = store.readable_error('plain DM: 400: {"error":{"message":"Bad","code":100,"error_user_msg":"\\u0928\\u0939\\u0940\\u0902"}}')
+        self.assertEqual(out, "plain DM: 400: नहीं (code 100)")
+        self.assertEqual(store.readable_error("timeout"), "timeout")
+        self.assertEqual(store.readable_error("bad {json"), "bad {json")

@@ -426,7 +426,33 @@ def save_rules(ig_id, rules):
     set_json(account_key(ig_id, "rules"), rules)
 
 
+BLOCKED_BY_SETTINGS = {1545133}  # Instagram refused: the person's message settings don't allow this DM
+
+
+def readable_error(detail):
+    """Meta's errors arrive as raw JSON with escaped (often non-English) text: say what happened in plain words."""
+    text = str(detail or "")
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return text
+    try:
+        err = json.loads(m.group(0)).get("error") or {}
+    except ValueError:
+        return text
+    code, sub = err.get("code"), err.get("error_subcode")
+    if sub in BLOCKED_BY_SETTINGS:
+        return (f"Instagram didn't deliver this DM because of this person's message settings (for example, they only take DMs "
+                f"from people they follow). No app can send it; nothing to fix on your side. (code {code}/{sub})")
+    if code == 10 or sub == 2018278:
+        return f"Instagram allows a DM only within 7 days of their comment or message. (code {code}/{sub})"
+    words = err.get("error_user_msg") or err.get("message") or ""
+    prefix = text[:m.start()].strip().rstrip(":").strip()
+    return f"{prefix + ': ' if prefix else ''}{words} (code {code}{'/' + str(sub) if sub else ''})".strip()
+
+
 def log_activity(ig_id, media_id, username, comment, action, status, detail=""):
+    if status == "error":
+        detail = readable_error(detail)
     key = account_key(ig_id, "activity")
     redis("LPUSH", key, json.dumps({
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "media_id": media_id,
