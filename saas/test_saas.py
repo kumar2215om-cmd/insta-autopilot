@@ -64,6 +64,8 @@ class FakeInstagram:
         if url.endswith("/access_token"):
             return Resp({"access_token": "LONG", "expires_in": 5184000})
         if url.endswith("/me"):
+            if getattr(self, "me_full_fails", False) and "followers_count" in (params or {}).get("fields", ""):
+                return Resp({"error": {"message": "Unsupported request - method type: get", "type": "IGApiException", "code": 100}}, 400)
             return Resp(self.me)
         if url.endswith("/refresh_access_token"):
             return Resp({"access_token": "NEWER"})
@@ -242,6 +244,15 @@ class SaasTest(unittest.TestCase):
         r = self.c.get("/auth/callback?code=abc&state=wrong")
         self.assertIn("/connect?error=", r.location)
         self.assertIsNone(store.load_account("1789"))
+
+    def test_connect_when_full_profile_is_refused(self):
+        """Instagram answers "Unsupported request" (code 100) to the full profile: the basic fields still connect it."""
+        self.signin()
+        self.ig.me_full_fails = True
+        r = self.connect_ig()
+        self.assertNotIn("connect", r.location)
+        self.assertEqual(funnel.stats()[0].get("connected"), 1)
+        self.assertEqual(funnel.stats()[0]["failed"], 0)
 
     def test_connect_funnel(self):
         """Each step after Connect is counted for /owner; the first account isn't asked for the password again."""

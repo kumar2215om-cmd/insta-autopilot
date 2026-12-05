@@ -1368,18 +1368,29 @@ def auth_finish():
     return finish_connect(user, pending["code"])
 
 
+ME_FIELDS = "id,user_id,username,name,profile_picture_url,followers_count,account_type"
+
+
+def instagram_me(token):
+    """The connected account's profile. Some accounts get "Unsupported request" (code 100) for the full field list;
+    then the basic fields are enough to connect (picture and followers fill in later)."""
+    r = requests.get(f"{engine.GRAPH}/me", timeout=20, params={"access_token": token, "fields": ME_FIELDS})
+    if r.status_code == 400 and '"code":100' in r.text.replace(" ", ""):
+        r = requests.get(f"{engine.GRAPH}/me", timeout=20, params={"access_token": token, "fields": "id,user_id,username"})
+    r.raise_for_status()
+    return r.json()
+
+
 def finish_connect(user, code):
     """Swaps Instagram's login code for a token and saves the account to this login."""
+    stage = "token"
     try:
         token = exchange_code(code)
-        r = requests.get(f"{engine.GRAPH}/me", timeout=20, params={
-            "access_token": token,
-            "fields": "id,user_id,username,name,profile_picture_url,followers_count,account_type"})
-        r.raise_for_status()
-        me = r.json()
+        stage = "profile"
+        me = instagram_me(token)
     except Exception as e:
         app.logger.warning("Instagram login failed: %s", e)
-        funnel.note("failed", user, getattr(getattr(e, "response", None), "text", "") or e)
+        funnel.note("failed", user, f"{stage}: " + str(getattr(getattr(e, "response", None), "text", "") or e))
         return redirect(url_for("connect_page", why="personal",
                                 error="Instagram login didn't finish. Your account must be a Business or Creator account."))
 
