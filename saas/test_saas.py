@@ -1376,6 +1376,27 @@ class SaasTest(unittest.TestCase):
         self.hook(dm("hello again", mid="m2"))  # only once
         self.assertFalse(any(m["message"] == {"text": "Here https://x.com"} for m in self.ig.messages()[n:]))
 
+    def test_replies_on_all_automations(self):
+        """One tap puts the same comment replies on every automation that replies to comments; nothing else changes."""
+        self.login()
+        self.put_rule("555")
+        self.put_rule("kw:GUIDE", keywords=["GUIDE"])
+        self.put_rule("kw:DMONLY", keywords=["DMONLY"], comments=False)
+        self.put_rule("556", replies_on=False, comment_reply="")
+        self.put_rule("story:reply", keywords=[], comment_reply="")
+        self.assertEqual(self.c.post("/api/rules/replies-all", json={"comment_reply": " \n "}).status_code, 400)
+        r = self.c.post("/api/rules/replies-all", json={"comment_reply": "@{username} One\n@{username} Two"}).get_json()
+        self.assertEqual(r["updated"], 2)
+        reels = self.c.get("/api/rules").get_json()["reels"]
+        self.assertEqual(reels["555"]["comment_reply"], "@{username} One\n@{username} Two")
+        self.assertEqual(reels["kw:GUIDE"]["comment_reply"], "@{username} One\n@{username} Two")
+        self.assertEqual(reels["555"]["dm"], "Here you go https://x.com")
+        self.assertNotIn("One", reels["kw:DMONLY"].get("comment_reply", ""))
+        self.assertNotIn("One", reels["556"].get("comment_reply", ""))
+        self.assertNotIn("One", reels["story:reply"].get("comment_reply", ""))
+        page = self.c.get("/app/automations").get_data(as_text=True)
+        self.assertIn("data-repall", page); self.assertIn("data-repdef", page)
+
     def test_typed_reply_instead_of_tapping_the_button(self):
         """They answer our button DM with "Hy" instead of tapping: treated as the tap, once; a tap first means no repeat."""
         self.login()

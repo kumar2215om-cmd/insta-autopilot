@@ -2031,6 +2031,26 @@ def api_other_reels(target):
     return jsonify(reels=media[:60], username=other.get("username", ""))
 
 
+@app.post("/api/rules/replies-all")
+def api_replies_all():
+    """Puts one set of public comment replies on every automation that replies to comments (others are left alone)."""
+    acc, data = current_account(), request.get_json(force=True) or {}
+    lines = [x.strip()[:140] for x in str(data.get("comment_reply", "")).splitlines() if x.strip()][:10]
+    if not lines:
+        return jsonify(error="Write at least one reply."), 400
+    rules = store.load_rules(acc["id"])
+    n = 0
+    for key, rule in (rules.get("reels") or {}).items():
+        if key in engine.STORY_KEYS or key == "live" or rule.get("replies_on") is False:
+            continue
+        if engine.is_keyword_rule(key) and rule.get("comments") is False:
+            continue  # DM-only keyword: nothing to reply to
+        rule["comment_reply"] = "\n".join(lines)
+        n += 1
+    store.save_rules(acc["id"], rules)
+    return jsonify(ok=True, updated=n, reels=rules.get("reels", {}))
+
+
 @app.post("/api/rules/<key>/copy-to")
 def api_copy_to_account(key):
     """Copies one automation to another of your Instagram accounts, without switching to it."""
