@@ -2590,7 +2590,8 @@ def manifest():
 
 @app.get("/api/activity")
 def api_activity():
-    return jsonify(store.recent_activity(current_account()["id"], store.ACTIVITY_KEEP if request.args.get("all") else 100))
+    items = store.recent_activity(current_account()["id"], store.ACTIVITY_KEEP if request.args.get("all") else 100)
+    return jsonify([{k: v for k, v in a.items() if k != "raw"} for a in items])  # Meta's raw error stays server-side
 
 
 @app.get("/api/activity.csv")

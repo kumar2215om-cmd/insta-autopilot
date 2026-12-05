@@ -426,12 +426,39 @@ def save_rules(ig_id, rules):
     set_json(account_key(ig_id, "rules"), rules)
 
 
+# Meta refusals that are about the other person, not about ReplyInbox: shown as a calm "not sent", never as an error
+NOT_SENT = {1545133: "Not sent: their Instagram settings don't accept DMs from you.",
+            2018278: "Not sent: it's been more than 7 days, so Instagram doesn't allow a DM now."}
+
+
+def readable_error(detail):
+    """(status, words) for a Meta error. Raw JSON and codes never reach the creator; they're kept separately."""
+    text = str(detail or "")
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return "error", text
+    try:
+        err = json.loads(m.group(0)).get("error") or {}
+    except ValueError:
+        return "error", "Instagram didn't accept this message."
+    sub = err.get("error_subcode")
+    if sub in NOT_SENT:
+        return "not_sent", NOT_SENT[sub]
+    if str(sub) == "2534001":
+        return "error", "Instagram didn't open the chat yet. It'll be tried again automatically."
+    return "error", "Instagram didn't accept this message." + (" It'll be tried again." if err.get("is_transient") else "")
+
+
 def log_activity(ig_id, media_id, username, comment, action, status, detail=""):
+    raw = ""
+    if status == "error":
+        raw = str(detail)[:500]
+        status, detail = readable_error(detail)
     key = account_key(ig_id, "activity")
     redis("LPUSH", key, json.dumps({
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "media_id": media_id,
         "username": username, "comment": comment[:300], "action": action, "status": status,
-        "detail": str(detail)[:500]}, ensure_ascii=False))
+        "detail": str(detail)[:500], **({"raw": raw} if raw and raw != detail else {})}, ensure_ascii=False))
     redis("LTRIM", key, 0, ACTIVITY_KEEP - 1)
 
 
