@@ -1041,7 +1041,8 @@ if (EMBED) {
   ice = await api("/api/ice").catch(() => ice); drawIce();
   welcome = await api("/api/welcome").catch(() => welcome); drawWelcome(); loadBc();
   await loadMedia(false);
-  const want = decodeURIComponent(location.hash.slice(1));
+  let want = decodeURIComponent(location.hash.slice(1));
+  if (want === "_=_") { want = ""; history.replaceState(null, "", location.pathname + location.search); }  // Facebook login adds #_=_
   let carry = null;
   try { carry = JSON.parse(sessionStorage.getItem("ri_carry") || "null"); sessionStorage.removeItem("ri_carry"); } catch (e) {}
   if (want === "carry" && carry && Date.now() - carry.at < 30 * 60 * 1000) {
