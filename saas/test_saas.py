@@ -803,6 +803,8 @@ class SaasTest(unittest.TestCase):
         r = self.c.get("/cron/refresh-tokens", headers={"Authorization": "Bearer cron"}).get_json()
         self.assertEqual(r["refreshed"], 1)
         self.assertEqual(store.load_account("1789")["token"], "NEWER")
+        again = self.c.get("/cron/refresh-tokens", headers={"Authorization": "Bearer cron"}).get_json()
+        self.assertIn("skipped", again)  # once a day, whether Vercel cron or Render's clock gets there first
         self.assertEqual(self.c.get("/owner").status_code, 401)
         auth = {"Authorization": "Basic " + base64.b64encode(b"x:boss").decode()}
         self.assertIn("@creator", self.c.get("/owner", headers=auth).get_data(as_text=True))

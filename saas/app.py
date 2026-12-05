@@ -4756,8 +4756,14 @@ def meta_data_deletion():
 def cron_refresh_tokens():
     if not CRON_SECRET or request.headers.get("Authorization") != f"Bearer {CRON_SECRET}":
         abort(401)
+    if not store.claim(daily_claim_key(), 2 * 86400):
+        return jsonify(skipped="already ran today")  # Render's clock (or another cron call) did it
     done, failed = daily_jobs()
     return jsonify(refreshed=done, failed=failed)
+
+
+def daily_claim_key():
+    return f"s:clock:daily:{time.strftime('%Y-%m-%d', time.gmtime())}"
 
 
 def daily_jobs():
@@ -4830,7 +4836,7 @@ def background_clock():
             if store.claim(f"s:clock:followups:{int(time.time() // 600)}", 1200):
                 engine.send_due_followups(100)
             now = time.gmtime()
-            if (now.tm_hour, now.tm_min) >= (3, 15) and store.claim(f"s:clock:daily:{time.strftime('%Y-%m-%d', now)}", 2 * 86400):
+            if (now.tm_hour, now.tm_min) >= (3, 15) and store.claim(daily_claim_key(), 2 * 86400):
                 with app.test_request_context("/", base_url=PUBLIC_URL or SITE_URL or "https://replyinbox.in"):
                     daily_jobs()
         except Exception as e:
