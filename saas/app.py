@@ -2591,6 +2591,9 @@ def manifest():
 @app.get("/api/activity")
 def api_activity():
     items = store.recent_activity(current_account()["id"], store.ACTIVITY_KEEP if request.args.get("all") else 100)
+    for a in items:  # entries saved before errors were reworded: same plain words now
+        if a.get("status") == "error" and "{" in (a.get("detail") or ""):
+            a["status"], a["detail"] = store.readable_error(a["detail"])
     return jsonify([{k: v for k, v in a.items() if k != "raw"} for a in items])  # Meta's raw error stays server-side
 
 
