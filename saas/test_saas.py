@@ -1356,8 +1356,17 @@ class SaasTest(unittest.TestCase):
         engine.add_retry(store.load_account("1789"), "old", {"key": "555", "media_id": "555", "username": "z", "text": "x", "at": 1})
         self.assertEqual(self.c.post("/api/retry", json={}).get_json()["expired"], 1)
 
+    def test_dm_blocked_reply_is_off_by_default(self):
+        """Their settings refuse our DM: by default the usual public reply goes out, nothing new."""
+        self.login()
+        self.put_rule("555", require_follow=False, comment_reply="Sent!", dm="Here https://x.com")
+        self.ig.fail_dm, self.ig.fail_sub = True, 1545133
+        self.hook(comment("PROMPTS", cid="b0"))
+        self.assertEqual([r["message"] for r in self.ig.replies()], ["@fan Sent!"])
+
     def test_dm_blocked_by_their_settings(self):
         """Their settings refuse our DM: a public reply asks them to follow + DM, and any DM from them starts the flow."""
+        self.enterContext(mock.patch.object(engine, "BLOCKED_REPLY_ON", True))
         self.login()
         self.put_rule("555", require_follow=False, comment_reply="Sent!", dm="Here https://x.com")
         self.ig.fail_dm, self.ig.fail_sub = True, 1545133

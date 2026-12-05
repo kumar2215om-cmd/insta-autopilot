@@ -48,6 +48,8 @@ CANT_OPEN_THREAD = "2534001"  # Instagram refused to open a new DM thread from t
 BLOCKED_BY_SETTINGS = "1545133"  # their message settings refuse DMs from accounts they don't follow (teen accounts by default)
 DEFAULT_BLOCKED_REPLY = '{username} aapki Instagram settings ki wajah se DM nahi ja pa raha 🙏 Mujhe follow karke "{keyword}" DM kar do, link turant aa jayega'
 BLOCKED_PENDING_DAYS = 7
+# Off: the public "DM nahi ja pa raha" comment was new behaviour that users didn't expect; back to the usual reply.
+BLOCKED_REPLY_ON = os.environ.get("BLOCKED_REPLY", "").strip().lower() in ("1", "on", "true", "yes")
 
 # DMs per calendar month on the free plan (0 = no limit). Paid plans can raise it per account.
 FREE_MONTHLY_DMS = int(os.environ.get("FREE_MONTHLY_DMS", "300"))
@@ -528,7 +530,7 @@ def send_comment_dm(acc, ig, comment_id, key, rule, media_id, username, text, re
         return True
     except Exception as e:
         store.log_activity(acc["id"], media_id, username, text, action, "error", str(e))
-        if BLOCKED_BY_SETTINGS in str(e) and not retry:
+        if BLOCKED_BY_SETTINGS in str(e) and not retry and BLOCKED_REPLY_ON:
             blocked_reply(acc, ig, comment_id, key, rule, media_id, username, text)
         if CANT_OPEN_THREAD in str(e) and not retry:
             add_retry(acc, comment_id, {"key": key, "media_id": media_id, "username": username, "text": text[:300],
