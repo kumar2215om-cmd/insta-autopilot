@@ -100,6 +100,7 @@ def view(p):
     out = {k: p.get(k) for k in ("id", "kind", "caption", "at", "status", "error", "media_id", "permalink", "created",
                                  "published_at", "auto_dm")}
     out["photos"] = [ph["url"] for ph in p.get("photos") or []]
+    out["cover"] = (p.get("cover") or {}).get("url", "")
     v = videos.get(p.get("video")) if p.get("video") else None
     out["video"] = {"id": v["id"], "name": v["name"], "size": v["size"]} if v else None
     out["progress"] = _progress(p)
@@ -110,10 +111,6 @@ def _progress(p):
     if p.get("status") != "publishing":
         return ""
     if p.get("kind") == "reel" and p.get("container"):
-        v = videos.get(p.get("video")) or {}
-        parts = v.get("parts") or 1
-        if p.get("sent", 0) < parts:
-            return f"Uploading to Instagram {int(100 * p.get('sent', 0) / parts)}%"
         return "Instagram is processing the Reel"
     return "Posting…"
 
@@ -173,7 +170,7 @@ def build(acc, data, old=None):
         raise PostError(f"Caption is {len(caption)} characters. Instagram allows {CAPTION_MAX}.")
     if len(re.findall(r"(?<!\w)#\w", caption)) > HASHTAGS_MAX:
         raise PostError(f"Instagram allows up to {HASHTAGS_MAX} hashtags.")
-    photos, video = [], ""
+    photos, video, cover = [], "", None
     if kind == "reel":
         v = videos.get(data.get("video"))
         if not v or v.get("acc") != acc["id"] or not v.get("done"):
@@ -181,6 +178,7 @@ def build(acc, data, old=None):
         if v.get("type") not in ("video/mp4", "video/quicktime"):
             raise PostError("Instagram takes MP4 or MOV videos for Reels.")
         video = v["id"]
+        cover = _photo(acc, data["cover"]) if data.get("cover") else None
     else:
         photos = [_photo(acc, r) for r in (data.get("photos") or [])[:MAX_PHOTOS + 1]]
         if kind == "photo" and len(photos) != 1:
@@ -199,7 +197,7 @@ def build(acc, data, old=None):
     if at > now + MAX_AHEAD:
         raise PostError("Schedule up to 75 days ahead.")
     p = dict(old or {"id": secrets.token_urlsafe(9), "acc": acc["id"], "created": now})
-    p.update(kind=kind, caption=caption, at=at, photos=photos, video=video, auto_dm=_clean_auto_dm(data.get("auto_dm")),
+    p.update(kind=kind, caption=caption, at=at, photos=photos, video=video, cover=cover, auto_dm=_clean_auto_dm(data.get("auto_dm")),
              status="scheduled", error="")
     for k in ("container", "children", "sent", "checks", "tries"):
         p.pop(k, None)
@@ -428,8 +426,11 @@ def _create(ig, p):
         c = ig.post("me/media", form={"media_type": "CAROUSEL", "children": ",".join(kids), "caption": p["caption"]})
     else:
         # Instagram downloads the Reel from a signed link that streams it from our store
-        c = ig.post("me/media", form={"media_type": "REELS", "video_url": f"{base}/hooks/video/{p['id']}?sig={video_sig(p['id'])}",
-                                       "caption": p["caption"], "share_to_feed": True})
+        form = {"media_type": "REELS", "video_url": f"{base}/hooks/video/{p['id']}?sig={video_sig(p['id'])}",
+                "caption": p["caption"], "share_to_feed": True}
+        if p.get("cover"):
+            form["cover_url"] = base + p["cover"]["url"]
+        c = ig.post("me/media", form=form)
     p["container"] = str(c["id"])
     save(p)
 
