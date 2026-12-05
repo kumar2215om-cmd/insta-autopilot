@@ -19,6 +19,19 @@
   .add:hover { border-color:var(--accent); color:var(--accent-ink); }
   .vid { display:flex; gap:12px; align-items:center; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--bg); }
   .vid video { width:72px; height:128px; object-fit:cover; border-radius:8px; background:#000; }
+  .cover { margin-top:12px; display:grid; gap:10px; border:1px solid var(--line); border-radius:12px; padding:12px; background:var(--bg); }
+  .cover .row2 { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; }
+  .cover .pv { width:90px; aspect-ratio:9/16; border-radius:10px; background:#111318; overflow:hidden; flex:none; display:grid; place-items:center; color:#fff; font-size:12px; text-align:center; position:relative; }
+  .cover .pv img, .cover .pv canvas { width:100%; height:100%; object-fit:cover; display:block; }
+  .cover .pv .n { position:absolute; inset:auto 0 0; padding:3px; font:600 10.5px var(--mono); background:rgba(0,0,0,.55); }
+  .cover .ctl { flex:1; min-width:200px; display:grid; gap:8px; align-content:start; }
+  .cover input[type=range] { width:100%; accent-color:var(--accent); }
+  .cpk { display:grid; gap:8px; max-height:min(60vh, 520px); overflow-y:auto; }
+  .cpk button { display:flex; gap:12px; align-items:center; width:100%; padding:10px; border:1px solid var(--line); border-radius:14px; background:var(--card); text-align:left; cursor:pointer; color:var(--ink); font:inherit; }
+  .cpk button:hover { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .cpk .tn { width:44px; height:56px; border-radius:8px; object-fit:cover; flex:none; background:var(--accent-soft); display:grid; place-items:center; font-size:20px; }
+  .cpk b { display:block; font-size:14px; } .cpk .d { display:block; font-size:12.5px; color:var(--mute); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cpk span.t { min-width:0; flex:1; }
   .bar { height:6px; border-radius:99px; background:var(--line2); overflow:hidden; margin-top:6px; }
   .bar i { display:block; height:100%; width:0; background:var(--accent); }
   .cnt { font:500 12px var(--mono); color:var(--mute); text-align:right; margin-top:4px; }
@@ -90,6 +103,8 @@
     <input type="file" id="pickPhoto" accept="image/*" multiple hidden>
     <input type="file" id="pickVideo" accept="video/mp4,video/quicktime,.mp4,.mov" hidden>
     <p class="muted small" id="mediaHint" style="margin:8px 0 0"></p>
+    <div class="cover" id="coverBox" hidden></div>
+    <input type="file" id="pickCover" accept="image/*" hidden>
     <p class="warn" id="mediaWarn" hidden></p>
   </div>
 
@@ -109,7 +124,7 @@
     <div id="dmSum"></div>
     <div class="dmacts">
       <button class="btn sm" type="button" id="dmEdit">＋ Set up Auto DM</button>
-      <select id="dmFrom" aria-label="Copy an automation"><option value="">or copy one of your automations…</option></select>
+      <button class="btn ghost sm" type="button" id="dmFrom" hidden>⧉ Copy from an automation</button>
       <button class="btn ghost sm" type="button" id="dmOff" hidden>Remove</button>
     </div>
   </div>
@@ -129,10 +144,17 @@
   </div>
   <div id="list" role="tabpanel"><div class="empty">Loading…</div></div>
 </section>
+<dialog class="cpdlg" id="cpDlg" aria-labelledby="cpTitle" style="border:0; border-radius:20px; padding:0; width:min(520px, calc(100vw - 24px)); box-shadow:0 30px 80px rgba(17,19,24,.35)">
+  <div style="display:flex; align-items:center; gap:10px; padding:16px 18px; border-bottom:1px solid var(--line2)"><b id="cpTitle" style="margin-right:auto">Copy from an automation</b>
+    <button class="btn ghost sm" type="button" id="cpClose" aria-label="Close">✕</button></div>
+  <div style="padding:14px 18px 18px"><p class="muted small" style="margin:0 0 10px">Its messages, buttons and settings open in the Auto DM editor for this post. Check them, then Save.</p>
+    <div class="cpk" id="cpList"></div></div>
+</dialog>
 {% endblock %}
 {% block scripts %}
 <script>
 const canEdit = {{ "false" if role == "viewer" else "true" }};
+let cover = null, coverKey = "", fv = null;  // Reel cover {url, local, uploading}; fv: hidden video the cover frames come from
 let data = {posts: []}, tab = "upcoming", kind = "photo", photos = [], video = null, editing = null, busy = false, poll = null;
 const MAX_SIDE = 1440, MAX_BYTES = 3.8 * 1024 * 1024;
 
@@ -148,6 +170,7 @@ function setKind(k) {
   drawMedia();
 }
 function drawMedia() {
+  drawCover();
   const m = $("media"), warn = $("mediaWarn");
   warn.hidden = true;
   if (kind === "reel") {
@@ -229,7 +252,7 @@ $("pickVideo").onchange = async (e) => {
 $("media").addEventListener("click", (e) => {
   const rp = e.target.closest("[data-rmphoto]");
   if (rp) { photos.splice(+rp.dataset.rmphoto, 1); drawMedia(); return; }
-  if (e.target.closest("[data-rmvideo]")) { video = null; drawMedia(); $("pickVideo").click(); }
+  if (e.target.closest("[data-rmvideo]")) { video = null; cover = null; drawMedia(); $("pickVideo").click(); }
 });
 $("media").addEventListener("keydown", (e) => { const a = e.target.closest(".add"); if (a && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); a.click(); } });
 document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => setKind(b.dataset.kind));
@@ -275,30 +298,108 @@ addEventListener("message", (e) => {
 });
 $("dmEdit").onclick = () => openDm(autoDm);
 $("dmOff").onclick = () => { autoDm = null; drawDm(); };
-let RULES = {};
-async function loadRules() {
-  try {
-    RULES = (await api("/api/rules")).reels || {};
-    const opts = Object.entries(RULES).filter(([k, r]) => r.dm && !k.startsWith("story:"))
-      .map(([k, r]) => `<option value="${esc(k)}">${esc((r.label || (r.keywords || []).join(", ") || "Automation").slice(0, 70))}</option>`);
-    $("dmFrom").innerHTML = `<option value="">or copy one of your automations…</option>` + opts.join("");
-    $("dmFrom").hidden = !opts.length;
-  } catch (err) { $("dmFrom").hidden = true; }
+let RULES = {}, POSTS = {};
+const TRIG = (k, r) => k === "*" ? "Any post" : k === "next" ? "Next post" : k === "live" ? "Live comments" : k.startsWith("kw:") ? "Any post or DM"
+  : /^\d/.test(k) ? "One post" : "Automation";
+function ruleName(k, r) {
+  const m = POSTS[k.split("_").pop()];
+  return r.label || (m && short(m.caption, 60)) || ((r.keywords || []).length ? "Keyword " + r.keywords.join(", ") : TRIG(k, r));
 }
-$("dmFrom").onchange = () => {
-  const k = $("dmFrom").value; $("dmFrom").value = "";
-  if (!k) return;
-  const r = {...RULES[k]}; delete r.enabled; delete r.since; delete r.auto; delete r.label; delete r.starts_at; delete r.ends_at;
-  openDm(r);  // check it, then Save
+async function loadRules() {
+  try { RULES = (await api("/api/rules")).reels || {}; } catch (err) { RULES = {}; }
+  $("dmFrom").hidden = !Object.keys(RULES).some(k => RULES[k].dm && !k.startsWith("story:"));
+  try { ((await api("/api/reels")).reels || []).forEach(m => { POSTS[m.id] = m; }); } catch (err) {}
+}
+function openCopy() {
+  const rows = Object.entries(RULES).filter(([k, r]) => r.dm && !k.startsWith("story:"))
+    .sort(([, a], [, b]) => (b.enabled !== false) - (a.enabled !== false));
+  $("cpList").innerHTML = rows.map(([k, r]) => {
+    const m = POSTS[k.split("_").pop()], th = m && (m.thumbnail_url || m.media_url);
+    const kw = (r.keywords || []).length ? r.keywords.join(", ") : "any comment";
+    return `<button type="button" data-cp="${esc(k)}">${th ? `<img class="tn" src="${esc(th)}" alt="" loading="lazy">` : `<span class="tn">${/^\d/.test(k) ? "🎬" : "💬"}</span>`}
+      <span class="t"><b>${esc(ruleName(k, r))}</b><span class="d">${esc(TRIG(k, r))} · ${esc(kw)}${r.enabled === false ? " · off" : ""}</span><span class="d">${esc(short(r.dm, 80))}</span></span></button>`;
+  }).join("") || `<p class="muted small">No automations yet.</p>`;
+  $("cpDlg").showModal();
+}
+$("dmFrom").onclick = openCopy;
+$("cpClose").onclick = () => $("cpDlg").close();
+$("cpDlg").addEventListener("click", (e) => {
+  if (e.target === $("cpDlg")) return $("cpDlg").close();
+  const b = e.target.closest("[data-cp]");
+  if (!b) return;
+  const r = {...RULES[b.dataset.cp]}; delete r.enabled; delete r.since; delete r.auto; delete r.label; delete r.starts_at; delete r.ends_at;
+  $("cpDlg").close(); openDm(r);  // check it, then Save
+});
+
+/* Reel cover: a frame from the video, or an image */
+function drawCover() {
+  const box = $("coverBox");
+  box.hidden = kind !== "reel" || !video;
+  const key = box.hidden ? "" : [video.local, cover && (cover.url || cover.local), cover && cover.uploading].join("|");
+  if (key === coverKey && !box.hidden) return;  // upload progress redraws: keep the slider where it is
+  coverKey = key;
+  if (box.hidden) return;
+  const frames = !!video.local;
+  box.innerHTML = `<span class="lbl" style="margin:0">Cover</span>
+    <div class="row2"><div class="pv" id="coverPv">${cover ? `<img src="${esc(cover.local || cover.url)}" alt="Cover">${cover.uploading ? `<span class="n">saving…</span>` : ""}`
+        : frames ? `<canvas id="frameCv" width="270" height="480"></canvas><span class="n" id="frameT">0.0s</span>` : "Instagram picks"}</div>
+      <div class="ctl">${cover ? `<p class="muted small" style="margin:0">This shows on your grid and in the Reels feed.</p>
+          <div class="dmacts"><button class="btn ghost sm" type="button" data-covx>Remove cover</button><label class="btn ghost sm" for="pickCover">Upload another</label></div>`
+        : `${frames ? `<label class="small" for="frameAt">Pick a frame from the video</label><input type="range" id="frameAt" min="0" max="1000" value="0" aria-label="Frame">
+          <div class="dmacts"><button class="btn sm" type="button" data-usefr>Use this frame</button><label class="btn ghost sm" for="pickCover">or upload an image</label></div>`
+          : `<div class="dmacts"><label class="btn ghost sm" for="pickCover">Upload a cover image</label></div>`}
+          <p class="muted small" style="margin:0">9:16 looks best. ${frames ? "" : "No cover? Instagram uses the first frame."}</p>`}</div></div>`;
+  if (!cover && frames) seekFrame(0);
+}
+function seekFrame(pos) {
+  if (!fv || fv.dataset.src !== video.local) {
+    fv = document.createElement("video"); fv.muted = true; fv.playsInline = true; fv.preload = "auto"; fv.src = video.local; fv.dataset.src = video.local;
+    fv.addEventListener("seeked", () => {
+      const c = $("frameCv"); if (!c) return;
+      const g = c.getContext("2d"), r = Math.max(c.width / fv.videoWidth, c.height / fv.videoHeight), w = fv.videoWidth * r, h = fv.videoHeight * r;
+      g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); g.drawImage(fv, (c.width - w) / 2, (c.height - h) / 2, w, h);
+      if ($("frameT")) $("frameT").textContent = fv.currentTime.toFixed(1) + "s";
+    });
+    fv.addEventListener("loadedmetadata", () => { fv.currentTime = Math.min(0.1, fv.duration || 0); });
+    return;
+  }
+  if (fv.duration) fv.currentTime = Math.min(fv.duration - 0.05, Math.max(0, fv.duration * pos));
+}
+async function uploadCover(blob, local) {
+  cover = {local, uploading: true}; drawCover();
+  try {
+    const form = new FormData(); form.append("file", blob, "cover.jpg");
+    const r = await fetch("/api/schedule/photo", {method: "POST", headers: {"X-Upload": "1"}, body: form});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "Upload failed");
+    cover.url = d.url; cover.uploading = false;
+  } catch (err) { cover = null; toast(err.message); }
+  drawCover();
+}
+$("coverBox").addEventListener("input", (e) => { if (e.target.id === "frameAt") seekFrame(e.target.value / 1000); });
+$("coverBox").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-covx]")) { cover = null; return drawCover(); }
+  if (e.target.closest("[data-usefr]")) {
+    const W = Math.min(1080, fv.videoWidth), c = document.createElement("canvas");
+    c.width = W; c.height = Math.round(W * fv.videoHeight / fv.videoWidth);
+    c.getContext("2d").drawImage(fv, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.9));
+    uploadCover(blob, URL.createObjectURL(blob));
+  }
+});
+$("pickCover").onchange = async (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  try { const {blob} = await toJpeg(file); uploadCover(blob, URL.createObjectURL(blob)); } catch (err) { toast(err.message); }
 };
 
 function body(now) {
   return {kind, caption: $("caption").value, at: $("at").value ? Math.round(new Date($("at").value).getTime() / 1000) : 0, now: !!now,
-          photos: photos.map(p => p.url).filter(Boolean), video: video && video.id,
+          photos: photos.map(p => p.url).filter(Boolean), video: video && video.id, cover: kind === "reel" && cover && cover.url || "",
           auto_dm: autoDm ? {...autoDm, on: true} : null};
 }
 function check(now) {
-  if (photos.some(p => p.uploading) || (video && video.pct < 100)) return "Wait for the upload to finish.";
+  if (photos.some(p => p.uploading) || (video && video.pct < 100) || (cover && cover.uploading)) return "Wait for the upload to finish.";
   if (kind === "reel" && !(video && video.id)) return "Add the Reel video.";
   if (kind === "photo" && photos.length !== 1) return "Add a photo.";
   if (kind === "carousel" && photos.length < 2) return "A carousel needs at least 2 photos.";
@@ -331,7 +432,7 @@ $("saveBtn").onclick = () => submit(false);
 $("nowBtn").onclick = () => submit(true);
 
 function resetForm(keepMsg) {
-  editing = null; photos = []; video = null;
+  editing = null; photos = []; video = null; cover = null;
   $("caption").value = ""; autoDm = null; drawDm();
   const t = new Date(Date.now() + 3600e3); t.setMinutes(0, 0, 0); $("at").value = localInput(t / 1000);
   $("formTitle").textContent = "New post"; $("saveBtn").textContent = "Schedule"; $("cancelEdit").hidden = true;
@@ -343,6 +444,7 @@ function edit(p) {
   editing = p.id; kind = p.kind;
   photos = (p.photos || []).map(url => ({url}));
   video = p.video ? {id: p.video.id, name: p.video.name, size: p.video.size, pct: 100} : null;
+  cover = p.cover ? {url: p.cover} : null;
   $("caption").value = p.caption || ""; $("at").value = localInput(p.at);
   autoDm = p.auto_dm ? {...p.auto_dm} : null; delete (autoDm || {}).on; drawDm();
   $("formTitle").textContent = "Edit scheduled post"; $("saveBtn").textContent = "Save changes"; $("cancelEdit").hidden = false; $("formMsg").textContent = "";
@@ -351,7 +453,8 @@ function edit(p) {
 }
 
 function row(p) {
-  const pic = p.photos.length ? `<img src="${esc(p.photos[0])}" alt="" loading="lazy">` : p.kind === "reel" ? "🎬" : "🖼️";
+  const first = p.photos[0] || p.cover;
+  const pic = first ? `<img src="${esc(first)}" alt="" loading="lazy">` : p.kind === "reel" ? "🎬" : "🖼️";
   const kindName = {photo: "Photo", carousel: `Carousel · ${p.photos.length}`, reel: "Reel"}[p.kind];
   const st = p.status === "publishing" ? (p.progress || "Posting…") : {scheduled: "Scheduled", published: "Posted", failed: "Didn't go out"}[p.status];
   let acts = "";
@@ -402,7 +505,7 @@ $("list").addEventListener("click", async (e) => {
   try {
     const d = b.dataset.retry !== undefined
       ? await api(`/api/schedule/${p.id}/retry`, {method: "POST", body: "{}"})
-      : await api(`/api/schedule/${p.id}`, {method: "PUT", body: JSON.stringify({kind: p.kind, caption: p.caption, photos: p.photos, video: p.video && p.video.id, auto_dm: p.auto_dm ? {on: true, ...p.auto_dm} : null, now: true})});
+      : await api(`/api/schedule/${p.id}`, {method: "PUT", body: JSON.stringify({kind: p.kind, caption: p.caption, photos: p.photos, video: p.video && p.video.id, cover: p.cover || "", auto_dm: p.auto_dm ? {on: true, ...p.auto_dm} : null, now: true})});
     toast(d.post.status === "published" ? "Posted ✓" : d.post.status === "failed" ? d.post.error : "Going out now…");
   } catch (err) { toast(err.message); }
   await load();

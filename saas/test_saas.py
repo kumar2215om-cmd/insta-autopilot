@@ -1836,11 +1836,12 @@ class SaasTest(unittest.TestCase):
             return self.ig.get(url, params=params, **kw)
         with mock.patch.object(engine.requests, "get", status), \
                 mock.patch.object(videos, "delete", lambda v: store.redis("DEL", f"s:video:{v['id']}")):
-            r = self.c.post("/api/schedule", json={"kind": "reel", "video": "vid123456789", "caption": "Reel!", "now": True})
+            r = self.c.post("/api/schedule", json={"kind": "reel", "video": "vid123456789", "caption": "Reel!", "cover": photo("aaaaaa1"), "now": True})
             post = r.get_json()["post"]
             self.assertEqual(post["status"], "publishing")  # Instagram is still processing it
             reel = [c for c in self.ig.calls if c[1].endswith("/me/media") and (c[2] or {}).get("media_type") == "REELS"]
             link = reel[0][2]["video_url"]
+            self.assertTrue(reel[0][2]["cover_url"].endswith("/f/aaaaaa1/p.jpg"))  # the cover they picked
             self.assertIn(f"/hooks/video/{post['id']}?sig=", link)
             path = link.split("://", 1)[1].split("/", 1)[1]
             with mock.patch.object(videos, "stream", lambda v: iter([b"a" * 5, b"b" * 5])), \
