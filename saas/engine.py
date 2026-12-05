@@ -516,6 +516,7 @@ def send_comment_dm(acc, ig, comment_id, key, rule, media_id, username, text, re
             ig.send_buttons({"comment_id": comment_id}, fill(first),
                             postbacks=[(rule.get("button_text") or DEFAULT_BUTTON, f"GET|{key}|{media_id}|{variant}".rstrip("|"))])
             ab_count(acc, key, variant, "sent")
+            remember_opened(acc, username, key, media_id, variant)
         elif rule.get("dm"):
             send_final(acc, ig, {"comment_id": comment_id}, key, rule, username)  # with its link buttons
             store.count(acc["id"], "links_sent")
@@ -533,6 +534,36 @@ def send_comment_dm(acc, ig, comment_id, key, rule, media_id, username, text, re
             add_retry(acc, comment_id, {"key": key, "media_id": media_id, "username": username, "text": text[:300],
                                         "at": int(time.time())})
         return False
+
+
+OPENED_DAYS = 3
+
+
+def opened_key(acc_id):
+    return store.account_key(acc_id, "openpend")
+
+
+def remember_opened(acc, username, key, media_id, variant):
+    """They got the opening DM with the button: if they type a reply ("Hy") instead of tapping, we still go on."""
+    if not username:
+        return
+    store.redis("HSET", opened_key(acc["id"]), username.lower(),
+                json.dumps({"key": key, "media_id": media_id, "variant": variant, "at": int(time.time())}))
+    store.redis("EXPIRE", opened_key(acc["id"]), OPENED_DAYS * 86400)
+
+
+def take_opened(acc, igsid, username):
+    """The button payload for someone who typed instead of tapping, once; "" if none (or they already tapped)."""
+    if not username or not int(store.redis("HLEN", opened_key(acc["id"])) or 0):
+        return ""
+    raw = store.redis("HGET", opened_key(acc["id"]), username.lower())
+    if not raw:
+        return ""
+    store.redis("HDEL", opened_key(acc["id"]), username.lower())
+    item = json.loads(raw)
+    if time.time() - item.get("at", 0) > OPENED_DAYS * 86400 or store.redis("GET", f"s:seen:{acc['id']}:click:{igsid}:{item['key']}"):
+        return ""
+    return f"GET|{item['key']}|{item['media_id']}|{item.get('variant', '')}".rstrip("|")
 
 
 def blocked_key(acc, comment_id):
@@ -785,9 +816,15 @@ def handle_dm_text(acc, igsid, text, mid=""):
     if is_blocked(acc) or handle_email_reply(acc, igsid, text):
         return
     key, rule = dm_keyword_match(store.load_rules(acc["id"]).get("reels", {}), text)
+    who = None
     if not rule and int(store.redis("HLEN", blocked_pending_key(acc["id"])) or 0):  # we asked them on their comment to DM us
         who = username_of(Instagram(acc), igsid)
         key, rule = take_blocked_pending(acc, who)
+    if not rule and int(store.redis("HLEN", opened_key(acc["id"])) or 0):  # they replied to our button DM instead of tapping
+        who = who if who is not None else username_of(Instagram(acc), igsid)
+        payload = take_opened(acc, igsid, who)
+        if payload:
+            return handle_button(acc, igsid, payload)
     if not rule:
         # the first DM ever gets the welcome message; it still goes to the inbox and the agents (a brand's first
         # message is usually the offer), only the AI doesn't answer on top of the welcome
