@@ -440,13 +440,13 @@ def readable_error(detail):
     try:
         err = json.loads(m.group(0)).get("error") or {}
     except ValueError:
-        return "error", "Instagram didn't accept this message."
+        return "error", "DM not sent this time."
     sub = err.get("error_subcode")
     if sub in NOT_SENT:
         return "not_sent", NOT_SENT[sub]
     if str(sub) == "2534001":
         return "error", "Instagram didn't open the chat yet. It'll be tried again automatically."
-    return "error", "Instagram didn't accept this message." + (" It'll be tried again." if err.get("is_transient") else "")
+    return "error", "DM not sent this time." + (" It'll be tried again." if err.get("is_transient") else "")
 
 
 def log_activity(ig_id, media_id, username, comment, action, status, detail=""):
