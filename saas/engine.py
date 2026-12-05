@@ -60,9 +60,9 @@ def with_footer(acc, text):
         return text
     return text[:640 - len(FREE_FOOTER)] + FREE_FOOTER
 
-DEFAULT_COMMENT_REPLY = ("@{username} Check your DM 📩\n"
-                         "@{username} Sent! Check your inbox 📥\n"
-                         "@{username} Done ✅ check your DMs")
+DEFAULT_COMMENT_REPLY = ("@{username} Thanks! Check your DMs 📩 Not there? Check Message Requests\n"
+                         "@{username} Sent you a message 📥 Look in Message Requests if you don't see it\n"
+                         "@{username} Done ✅ check your inbox (or Requests)")
 DEFAULT_OPENING = "Hey {username}! 👋 Tap the button below and I'll send it to you."
 DEFAULT_BUTTON = "Send me the link"
 DEFAULT_FOLLOW = 'Almost there! 👀 Follow me first to unlock it, then tap "I followed" below.'
