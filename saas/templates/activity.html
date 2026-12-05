@@ -59,8 +59,8 @@ function draw() {
     && (!q || [a.username, a.comment, a.detail, a.action].join(" ").toLowerCase().includes(q)));
   $("list").innerHTML = rows.map(a => {
     let [ic, label] = NAME[a.action] || ["•", a.action];
-    if (a.status === "not_sent") [ic, label] = ["💬", "commented"];  // their settings stopped the DM: not a failure of yours
-    const ok = a.status !== "error";
+    if (a.status === "not_sent" || a.status === "error") [ic, label] = ["💬", "commented"];  // a DM that didn't go out: a calm note, never red
+    const ok = true;
     return `<div class="ev ${ok ? "" : "error"}"><span class="ic" aria-hidden="true">${ic}</span>
       <div class="txt"><div>${a.username ? `<b>@${esc(a.username)}</b> · ` : ""}${esc(label)}${ok ? "" : ` <span class="badge bad">failed</span>`}</div>
         ${a.comment ? `<div class="q">“${esc(a.comment)}”</div>` : ""}
