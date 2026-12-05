@@ -1117,7 +1117,7 @@ def login_facebook():
         return redirect(url_for("connect_page", error="Facebook Pages aren't available yet."))
     session["fb_state"] = state = make_state(user)
     params = {"client_id": FB_APP_ID, "redirect_uri": base_url() + "/auth/fb/callback", "response_type": "code", "state": state}
-    if FB_LOGIN_CONFIG_ID and request.args.get("classic") != "1":  # ?classic=1 asks the scopes directly instead
+    if FB_LOGIN_CONFIG_ID and request.args.get("config") == "1":  # the config_id dialog fails for this app; scopes by default
         params["config_id"] = FB_LOGIN_CONFIG_ID
     else:
         params["scope"] = FB_SCOPES
