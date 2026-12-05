@@ -1822,6 +1822,12 @@ class SaasTest(unittest.TestCase):
         r = self.c.post(f"/api/schedule/{post['id']}/retry", json={})
         self.assertEqual(r.get_json()["post"]["status"], "published")
         self.assertEqual(self.c.get("/api/activity").status_code, 200)
+        aid = self.c.get("/api/me").get_json()["account"]["id"]
+        store.redis("LPUSH", store.account_key(aid, "activity"), json.dumps({"at": "2026-12-05T00:00:00Z", "media_id": "m", "username": "old",
+            "comment": "Group", "action": "opening_dm", "status": "error", "detail": 'button DM: 400: {"error":{"code":2,"error_subcode":1545133}}'}))
+        old = self.c.get("/api/activity").get_json()[0]
+        self.assertEqual((old["username"], old["status"]), ("old", "not_sent")); self.assertNotIn("{", old["detail"])
+        self.assertNotIn(b'data-f="error"', self.c.get("/app/activity").data)  # no Errors section
 
         # Reel: Instagram downloads it from a signed link that streams our stored pieces, then it waits for processing
         v = {"id": "vid123456789", "acc": "1789", "name": "r.mp4", "size": videos.CHUNK + 10, "type": "video/mp4", "parts": 2,

@@ -25,7 +25,6 @@
 <div class="grid">
   <div class="card tile"><div class="k">Events</div><div class="n" id="nAll">–</div><div class="d">latest 500 kept</div></div>
   <div class="card tile"><div class="k">DMs sent</div><div class="n" id="nDm">–</div><div class="d">in this list</div></div>
-  <div class="card tile"><div class="k">Errors</div><div class="n" id="nErr">–</div><div class="d">refused or failed</div></div>
 </div>
 <section class="card" style="display:grid; gap:14px">
   <div class="filters" role="group" aria-label="Show">
@@ -34,9 +33,8 @@
     <button type="button" data-f="reply" aria-pressed="false">Comment replies</button>
     <button type="button" data-f="lead" aria-pressed="false">Leads and follows</button>
     <button type="button" data-f="ai" aria-pressed="false">AI</button>
-    <button type="button" data-f="error" aria-pressed="false">Errors</button>
   </div>
-  <div class="toolbar"><input id="q" type="search" placeholder="Search username, comment or error" aria-label="Search activity"></div>
+  <div class="toolbar"><input id="q" type="search" placeholder="Search username or comment" aria-label="Search activity"></div>
   <div id="list"><div class="empty">Loading…</div></div>
 </section>
 {% endblock %}
@@ -81,7 +79,6 @@ $("q").oninput = draw;
   all = await api("/api/activity?all=1");
   $("nAll").textContent = fmt(all.length);
   $("nDm").textContent = fmt(all.filter(a => a.status === "ok" && GROUP.dm.includes(a.action)).length);
-  $("nErr").textContent = fmt(all.filter(a => a.status === "error").length);
   draw();
 })();
 </script>
