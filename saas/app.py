@@ -1150,6 +1150,22 @@ def fb_pages_for(code):
         url, params = (data.get("paging") or {}).get("next"), {}
         if not url:
             break
+    if not pages:  # Pages in a business portfolio can be missing from /me/accounts: load the ones ticked on Facebook's screen
+        try:
+            info = requests.get(f"{engine.FB_GRAPH}/debug_token", timeout=20, params={
+                "input_token": user_token, "access_token": f"{FB_APP_ID}|{FB_APP_SECRET}"}).json().get("data") or {}
+            ids = []
+            for g in info.get("granular_scopes") or []:
+                if g.get("scope") in ("pages_show_list", "pages_messaging", "pages_manage_metadata"):
+                    ids += [str(i) for i in g.get("target_ids") or [] if str(i) not in ids]
+            for pid in ids[:25]:
+                p = requests.get(f"{engine.FB_GRAPH}/{pid}", timeout=20, params={
+                    "fields": "id,name,access_token,picture{url}", "access_token": user_token}).json()
+                if p.get("access_token"):
+                    pages.append({"id": str(p["id"]), "name": p.get("name", ""), "token": p["access_token"], "fb_user": fb_user,
+                                  "pic": ((p.get("picture") or {}).get("data") or {}).get("url", "")})
+        except Exception:
+            pass
     return pages
 
 

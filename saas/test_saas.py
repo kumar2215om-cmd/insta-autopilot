@@ -4179,3 +4179,23 @@ class ComicTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FbGrantedPagesTest(unittest.TestCase):
+    def test_pages_missing_from_me_accounts_load_from_granted_ids(self):
+        def get(url, params=None, **kw):
+            if url.endswith("/oauth/access_token"):
+                return Resp({"access_token": "UT"})
+            if url.endswith("/me"):
+                return Resp({"id": "u1"})
+            if url.endswith("/me/accounts"):
+                return Resp({"data": []})
+            if url.endswith("/debug_token"):
+                return Resp({"data": {"granular_scopes": [{"scope": "pages_show_list", "target_ids": ["110"]},
+                                                          {"scope": "pages_messaging", "target_ids": ["110"]}]}})
+            if url.endswith("/110"):
+                return Resp({"id": "110", "name": "Aiwithom", "access_token": "PT", "picture": {"data": {"url": "https://p/a.jpg"}}})
+            raise AssertionError(url)
+        with mock.patch.object(saas.requests, "get", get), saas.app.test_request_context("/auth/fb/callback"):
+            pages = saas.fb_pages_for("code")
+        self.assertEqual([(p["id"], p["name"], p["token"], p["fb_user"]) for p in pages], [("110", "Aiwithom", "PT", "u1")])
