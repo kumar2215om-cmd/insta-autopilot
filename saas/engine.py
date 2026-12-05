@@ -46,7 +46,11 @@ RATE_LIMIT_CODES = (4, 17, 32, 613)
 RATE_LIMIT_BACKOFF = 15 * 60
 CANT_OPEN_THREAD = "2534001"  # Instagram refused to open a new DM thread from this comment
 BLOCKED_BY_SETTINGS = "1545133"  # their message settings refuse DMs from accounts they don't follow (teen accounts by default)
-DEFAULT_BLOCKED_REPLY = '{username} aapki Instagram settings ki wajah se DM nahi ja pa raha 🙏 Mujhe follow karke "{keyword}" DM kar do, link turant aa jayega'
+# Short and rotating: the same long text under many comments looks like spam to Instagram.
+DEFAULT_BLOCKED_REPLIES = ['{username} mujhe "{keyword}" DM karo 📩 link turant bhej dunga',
+                           '{username} ek baar "{keyword}" DM kar do, link wahin aa jayega 🙌',
+                           '{username} DM me "{keyword}" likho, link mil jayega ✨']
+BLOCKED_REPLIES_PER_HOUR = 15
 BLOCKED_PENDING_DAYS = 7
 
 # DMs per calendar month on the free plan (0 = no limit). Paid plans can raise it per account.
@@ -582,13 +586,18 @@ def blocked_reply(acc, ig, comment_id, key, rule, media_id, username, text):
     if username:
         store.redis("HSET", blocked_pending_key(acc["id"]), username.lower(), json.dumps({"key": key, "media_id": media_id, "at": int(time.time())}))
         store.redis("EXPIRE", blocked_pending_key(acc["id"]), BLOCKED_PENDING_DAYS * 86400)
+    hour = store.account_key(acc["id"], f"blockreplies:{int(time.time() // 3600)}")
+    n = int(store.redis("INCR", hour) or 0)
+    store.redis("EXPIRE", hour, 7200)
+    if n > BLOCKED_REPLIES_PER_HOUR:
+        return  # they're still remembered above, so a DM from them starts the flow
     words = (keywords_of(rule) or ["Hi"])[0]
-    msg = (DEFAULT_BLOCKED_REPLY.replace("{keyword}", words)
+    msg = (random.choice(DEFAULT_BLOCKED_REPLIES).replace("{keyword}", words)
            .replace("{username}", f"@{username}" if username else "")).strip()
     try:
         ig.reply_to_comment(comment_id, msg)
         store.count(acc["id"], "comment_replies")
-        store.log_activity(acc["id"], media_id, username, text, "comment_reply", "ok", "Their settings blocked the DM, so we asked them to follow and DM you")
+        store.log_activity(acc["id"], media_id, username, text, "comment_reply", "ok", "Their settings blocked the DM, so we asked them to DM you")
     except Exception as e:
         store.log_activity(acc["id"], media_id, username, text, "comment_reply", "error", str(e))
 

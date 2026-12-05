@@ -1364,7 +1364,7 @@ class SaasTest(unittest.TestCase):
         self.hook(comment("PROMPTS", cid="b1"))
         replies = [r["message"] for r in self.ig.replies()]
         self.assertEqual(len(replies), 1)  # no "Sent!" on top
-        self.assertIn("follow karke", replies[0]); self.assertIn('"PROMPTS"', replies[0]); self.assertIn("@fan", replies[0])
+        self.assertIn('"PROMPTS"', replies[0]); self.assertIn("@fan", replies[0]); self.assertNotIn("settings", replies[0])
         self.assertEqual(self.c.get("/api/retry").get_json(), {"waiting": 0})  # not retried: it can't work
         a = self.c.get("/api/activity").get_json()
         self.assertEqual([x["status"] for x in a if x["action"] == "dm"], ["not_sent"])
@@ -1375,6 +1375,11 @@ class SaasTest(unittest.TestCase):
         n = len(self.ig.messages())
         self.hook(dm("hello again", mid="m2"))  # only once
         self.assertFalse(any(m["message"] == {"text": "Here https://x.com"} for m in self.ig.messages()[n:]))
+        # at most BLOCKED_REPLIES_PER_HOUR public replies an hour: no wall of the same comment
+        self.ig.fail_dm = True
+        for i in range(engine.BLOCKED_REPLIES_PER_HOUR + 3):
+            self.hook(comment("PROMPTS", cid=f"bx{i}"))
+        self.assertEqual(len(self.ig.replies()), engine.BLOCKED_REPLIES_PER_HOUR)
 
     def test_replies_on_all_automations(self):
         """One tap puts the same comment replies on every automation that replies to comments; nothing else changes."""
